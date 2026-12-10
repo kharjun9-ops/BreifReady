@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: briefready
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: BRIEFREADY_DB
+        value: /tmp/briefready.sqlite3

@@ -36,6 +36,19 @@ def test_same_origin_mutations_body_limit_and_private_headers(client):
     assert client.get("/api/draft").json()["revision"] == 1
 
 
+def test_https_public_origin_behind_http_proxy(client, monkeypatch):
+    domain = "briefready.example.invalid"
+    origin = "https://" + domain
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", domain)
+    monkeypatch.delenv("BRIEFREADY_PUBLIC_ORIGIN", raising=False)
+    request = {"original": "Create a website."}
+    assert client.post("/api/draft", json=request, headers={"Origin": "https://other.example.invalid"}).status_code == 403
+    created = client.post("/api/draft", json=request, headers={"Origin": origin})
+    assert created.status_code == 201, created.text
+    assert "Secure" in created.headers["set-cookie"]
+    assert created.headers["strict-transport-security"] == "max-age=31536000"
+
+
 def test_expired_session_is_unusable_then_cleaned(client, monkeypatch):
     clock = [2_000_000_000]
     monkeypatch.setattr(main, "time", lambda: clock[0])

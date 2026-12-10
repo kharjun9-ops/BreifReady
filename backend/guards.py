@@ -18,6 +18,21 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "frame-ancestors 'none'; form-action 'self'")
 
 
+def public_origin():
+    configured = os.getenv("BRIEFREADY_PUBLIC_ORIGIN", "").strip().rstrip("/")
+    if configured:
+        return configured
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_url:
+        return render_url
+    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    return f"https://{domain}" if domain else ""
+
+
+def uses_https(scheme, origin):
+    return scheme == "https" or origin.startswith("https://")
+
+
 class RateLimit:
     def __init__(self):
         self.hits = {}
@@ -66,7 +81,8 @@ class WorkspaceGuard:
             return
         headers = Headers(scope=scope)
         method, path = scope["method"], scope["path"]
-        secure = scope["scheme"] == "https"
+        published_origin = public_origin()
+        secure = uses_https(scope["scheme"], published_origin)
 
         async def send_headers(message):
             if message["type"] == "http.response.start":
@@ -91,7 +107,7 @@ class WorkspaceGuard:
             return
 
         origin = headers.get("origin")
-        expected = os.getenv("BRIEFREADY_PUBLIC_ORIGIN", "").rstrip("/") or (
+        expected = published_origin or (
             scope["scheme"] + "://" + headers.get("host", "")
         )
         if headers.get("sec-fetch-site") == "cross-site" or (origin and origin != expected):
