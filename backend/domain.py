@@ -3,6 +3,7 @@ import re
 from .interview import active_rows, questions, suggestions
 from .validation import check_evidence, clauses, criteria, effective_rows, validate
 from .visuals import reference_summary, superseded, visual_view
+from .estimates import calculate, estimate_lines
 
 # Field, weight, follow-up, conservative evidence vocabulary
 FIELDS = [
@@ -118,8 +119,10 @@ def report(project):
     approvals = project.pop("approval_log", [])
     last = approvals[-1] if approvals else None
     current = bool(last and last["revision"] == project["revision"] and not blockers)
+    estimate = calculate(project, review, blockers)
+    brief.append("\n".join(estimate_lines(estimate)))
     return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
-                visuals=visual_view(project),
+                visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
                 interview=interview, suggestions=suggestions(project),

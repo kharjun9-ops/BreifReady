@@ -1,0 +1,20 @@
+.estimate-metrics,.estimate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.estimate-metrics{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #a8baac;border-bottom:1px solid #a8baac;margin:14px 0 8px}
+.estimate-metrics div{padding:12px 8px}
+.estimate-metrics div:first-child{padding-left:0}
+.estimate-metrics div+div{border-left:1px solid #cad4c9}
+.estimate-metrics strong{display:block;line-height:1.25;margin-top:6px;font-size:clamp(.95rem,1.6vw,1.25rem);color:#22553e;overflow-wrap:anywhere}
+.estimate-notes{padding-left:1.1rem;color:#68400d;font-size:.9rem}
+.estimate-grid p{margin:4px 0;overflow-wrap:anywhere}
+.estimate-fields{border:0;border-top:1px solid #c9d4c8;margin:22px 0;padding:12px 0 0;min-width:0}
+.estimate-fields legend{font-weight:700;padding-right:.65rem}
+.estimate-fields label{font-size:.89rem}
+.estimate-fields input[type=number],.estimate-fields input[type=date]{display:block;width:100%;font:inherit;color:inherit;background:#fffefa;border:1px solid #9baa9d;border-radius:5px;padding:8px;margin-top:5px}
+.estimate-fields select{margin-top:5px;padding:8px}
+.estimate-fields .custom-range{align-self:center}
+.estimate-fields .effort-item{margin-top:14px;padding-top:14px}
+.effort-item h3{margin:.25em 0;overflow-wrap:anywhere}
+.pdf-export .actions label{margin:4px 0}
+@media(max-width:760px){.workspace:has(.estimate-workspace) article{grid-row:1} .estimate-grid{gap:0 8px}}
+@media(max-width:425px){.estimate-metrics{grid-template-columns:1fr}.estimate-metrics div{padding:9px 0}.estimate-metrics div+div{border-left:0;border-top:1px solid #cad4c9}}
+

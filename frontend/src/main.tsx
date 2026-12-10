@@ -8,6 +8,8 @@ import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './
 import {Visuals} from './Visuals';
 import type {Direction} from './Visuals';
 import {VoiceInput} from './Voice';
+import {DownloadBrief, Estimates} from './Estimate';
+import type {Estimate} from './Estimate';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
@@ -15,7 +17,7 @@ export type Draft = {interview:Question[]; suggestions:Suggestion[]; original:st
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
   conflict_resolutions:{title:string;source:string;revision:number}[]; sources:{id:string;text:string}[];
-  visuals:Direction};
+  visuals:Direction; estimate:Estimate};
 const example = 'I need a website for my clothing business. Customers must be able to log in. The design should be modern. Our budget is ₹50,000.';
 async function api(method:string, body?:unknown, path='/api/draft') {
   const res = await fetch(path,{method,headers:{'Content-Type':'application/json','X-BriefReady':'workspace'},body:JSON.stringify(body)});
@@ -75,7 +77,7 @@ function App(){
     }}/>
     <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
     <><div className="row title"><div><small>Discovery workspace</small><h1>Project brief</h1></div><div><strong>{draft.score===null?"Unscored":draft.score+"%"}</strong><small> completeness</small></div></div>
-    <nav aria-label="Workspace views">{['Evidence','Grill Me','Visuals','Readiness','Review','Handoff'].map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setEditing(false);setActive(null)}}>{t}</button>)}</nav>
+    <nav aria-label="Workspace views">{['Evidence','Grill Me','Visuals','Readiness','Estimate','Review','Handoff'].map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setEditing(false);setActive(null)}}>{t}</button>)}</nav>
     <div className="workspace"><aside><h2>Original request</h2><blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>
     <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>{draft.blockers.length>0&&<p className="block"><b>Needs clarification</b><br/>{draft.blockers.join(', ')}</p>}
     <div>{provider && <button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}</div>
@@ -91,7 +93,9 @@ function App(){
     <div className="actions"><button disabled={busy||!value.trim()} className="primary">Save decision</button>
     {active&&active.status!=='Excluded'&&<button type="button" disabled={busy} onClick={()=>void change('priority',active.id,"Won't have")}>Exclude from scope</button>}
     <button type="button" onClick={()=>{setEditing(false);setActive(null)}}>Cancel</button></div></form>:
-    tab==='Review'?<Review draft={draft} busy={busy} review={review} edit={editor}
+    tab==='Estimate'?<Estimates key={draft.revision} estimate={draft.estimate} busy={busy}
+      save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
+    tab==='Review'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>setTab('Estimate')}
       grill={()=>setTab('Grill Me')}/>:
     tab==='Visuals'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
@@ -104,6 +108,7 @@ function App(){
     <><h2>{draft.approval.current?'Approved handoff':'Draft handoff'}</h2>
     <p>Revision {draft.revision}{draft.blockers.length?' · Blocking decisions remain':''}</p>
     <div className="actions"><button onClick={()=>setTab('Evidence')}>Edit decisions</button><button onClick={()=>setTab('Review')}>Open scope review</button></div>
+    <DownloadBrief draft={draft}/>
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
       draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'))}>Copy</button></div>
     <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}</article></div></>}

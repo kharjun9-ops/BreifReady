@@ -1,0 +1,182 @@
+import {useState} from 'react';
+import type {Draft} from './main';
+import './estimate.css';
+
+type Range<T> = {low:T;high:T};
+type Complexity = 'simple'|'standard'|'complex';
+type Assumptions = {
+  currency:string; hourly_rate:string|null; hours_per_week:string|null; shared_setup:Range<string>;
+  testing_percent:string; external_charges:string; sequencing_weeks:string; start_date:string|null;
+};
+type Effort = {
+  id:string; text:string; field:string; priority:string|null; complexity:Complexity;
+  override:Range<string>|null; source:string; hours:Range<number>|null;
+};
+export type Estimate = {
+  model:string; revision:number; assumptions_version:number; status:string;
+  assumptions:Assumptions; items:Effort[]; warnings:string[]; effort:Range<number>|null;
+  cost:Range<number>|null; duration:Range<number>|null; client:{budget:string[];deadline:string[]};
+  comparison:{budget?:string;deadline?:string}; excluded:string[];
+};
+
+type ItemInput = {key:string;complexity:Complexity;hours:Range<string>|null};
+export type EstimateInputs = {assumptions:Assumptions;items:ItemInput[]};
+
+function number(value:number, currency?:string){
+  return new Intl.NumberFormat(currency==='INR'?'en-IN':undefined,{
+    ...(currency?{style:'currency',currency,currencyDisplay:'code'}:{}),
+    maximumFractionDigits:1,minimumFractionDigits:0
+  }).format(value);
+}
+
+function formatted(value:Range<number>|null, unit='', currency?:string){
+  if(!value)return 'To be confirmed';
+  const bounds=value.low===value.high?number(value.low,currency):
+    number(value.low,currency)+' – '+number(value.high,currency);
+  return unit?bounds+' '+unit:bounds;
+}
+
+export function EstimateSummary({estimate}:{estimate:Estimate}){
+  return <div className="estimate-metrics">
+    <div><small>Effort</small><strong>{formatted(estimate.effort,'hours')}</strong></div>
+    <div><small>Indicative cost</small><strong>{formatted(estimate.cost,'',estimate.assumptions.currency)}</strong></div>
+    <div><small>Elapsed duration</small><strong>{formatted(estimate.duration,'weeks')}</strong></div>
+  </div>
+}
+
+function NumberField({label,value,change,min='0',max,required=false}:{
+  label:string; value:string|null; change:(s:string)=>void; min?:string; max?:string; required?:boolean;
+}){
+  return <label>{label}<input type="number" step="0.01" min={min} max={max} required={required}
+    value={value??''} onChange={event=>change(event.target.value)}/></label>
+}
+
+export function Estimates({estimate,busy,save}:{estimate:Estimate;busy:boolean;save:(data:EstimateInputs)=>Promise<boolean>}){
+  const [assumptions,setAssumptions]=useState(estimate.assumptions);
+  const [items,setItems]=useState<Record<string,ItemInput>>(()=>Object.fromEntries(
+    estimate.items.map(item=>[item.id,{key:item.id,complexity:item.complexity,hours:item.override}])
+  ));
+  const [error,setError]=useState('');
+  function update<K extends keyof Assumptions>(key:K,value:Assumptions[K]){
+    setAssumptions(previous=>({...previous,[key]:value}));
+  }
+  function changeItem(id:string,patch:Partial<ItemInput>){
+    setItems(previous=>({...previous,[id]:{...previous[id],...patch}}));
+  }
+  async function submit(){
+    setError('');
+    const onlyOverrides=Object.values(items).filter(item=>item.complexity!=='standard'||item.hours);
+    if(Number(assumptions.shared_setup.low)>Number(assumptions.shared_setup.high)||
+      onlyOverrides.some(item=>item.hours&&Number(item.hours.low)>Number(item.hours.high))){
+      setError('Minimum hours must be at or below maximum hours.');return;
+    }
+    await save({assumptions:{...assumptions,hourly_rate:assumptions.hourly_rate||null,
+      hours_per_week:assumptions.hours_per_week||null,start_date:assumptions.start_date||null},
+      items:onlyOverrides});
+  }
+  return <div className="estimate-workspace">
+    <div className="row"><h2>Cost and time</h2><span className="review-state">{estimate.status==='complete'?'Indicative':
+      estimate.status==='partial'?'Partial scope':estimate.status==='conditional'?'Conditional':'Estimate pending'}</span></div>
+    <p>Planning ranges for the confirmed scope. Review the assumptions with your developer before making a commitment.</p>
+    <EstimateSummary estimate={estimate}/>
+    <small>Saved estimate · Model {estimate.model} · Assumptions v{estimate.assumptions_version} · Revision {estimate.revision}</small>
+    {!!estimate.warnings.length&&<ul className="estimate-notes">{estimate.warnings.map(message=><li key={message}>{message}</li>)}</ul>}
+    <section><h3>Client constraints</h3>
+      <div className="estimate-grid">
+        {(['budget','deadline'] as const).map(key=><div key={key}><b>{key==='budget'?'Client budget':'Requested deadline'}</b>
+          <p>{estimate.client[key].join(' / ')||'To be confirmed'}</p>
+          {estimate.comparison[key]&&<small>{estimate.comparison[key]}</small>}</div>)}
+      </div>
+      <small>Budget comparisons use an amount in the estimate currency. Deadline comparisons use a full date and a project start date.</small>
+    </section>
+    <form onSubmit={event=>{event.preventDefault();void submit()}}>
+      <fieldset className="estimate-fields" disabled={busy}>
+        <legend>Editable assumptions</legend>
+        <div className="estimate-grid">
+          <label>Currency<select value={assumptions.currency} onChange={e=>update('currency',e.target.value)}>
+            {['INR','USD','EUR','GBP','CAD','AUD'].map(currency=><option key={currency}>{currency}</option>)}
+          </select></label>
+          <NumberField label="Hourly rate" value={assumptions.hourly_rate} min="0.01" max="1000000" change={s=>update('hourly_rate',s)}/>
+          <NumberField label="Productive hours per week" value={assumptions.hours_per_week} min="0.01" max="168" change={s=>update('hours_per_week',s)}/>
+          <label>Project start date<input type="date" min="1900-01-01" max="2300-12-31"
+            value={assumptions.start_date??''} onChange={e=>update('start_date',e.target.value)}/></label>
+          <NumberField label="Shared setup minimum hours" value={assumptions.shared_setup.low} max="100000" required
+            change={low=>update('shared_setup',{...assumptions.shared_setup,low})}/>
+          <NumberField label="Shared setup maximum hours" value={assumptions.shared_setup.high} max="100000" required
+            change={high=>update('shared_setup',{...assumptions.shared_setup,high})}/>
+          <NumberField label="Testing and revision allowance (%)" value={assumptions.testing_percent} max="100" required change={s=>update('testing_percent',s)}/>
+          <NumberField label="Known external charges" value={assumptions.external_charges} max="1000000000" required change={s=>update('external_charges',s)}/>
+          <NumberField label="Dependency and waiting time (weeks)" value={assumptions.sequencing_weeks} max="260" required
+            change={s=>update('sequencing_weeks',s)}/>
+        </div>
+        <small>Shared setup is counted once. The testing allowance adds effort. Waiting time extends elapsed duration and does not add billable hours.</small>
+      </fieldset>
+      <fieldset className="estimate-fields" disabled={busy}>
+        <legend>Effort by scope item</legend>
+        <small>Catalogue ranges are planning assumptions. Use a custom range if work overlaps or the baseline does not fit.</small>
+        {estimate.items.length===0&&<p>Confirmed features and deliverables will appear here.</p>}
+        {estimate.items.map(item=>{
+          const edit=items[item.id];
+          return <section className="effort-item" key={item.id}>
+            <div className="row"><small>{item.field}{item.priority?' · '+item.priority:''}</small><b>{formatted(item.hours,'hours')}</b></div>
+            <h3>{item.text}</h3><small>{item.source}</small>
+            <div className="estimate-grid">
+              <label>Complexity<select disabled={Boolean(edit.hours)} value={edit.complexity}
+                onChange={e=>changeItem(item.id,{complexity:e.target.value as Complexity})}>
+                <option value="simple">Simple</option><option value="standard">Standard</option><option value="complex">Complex</option>
+              </select></label>
+              <label className="custom-range"><input type="checkbox" checked={Boolean(edit.hours)} onChange={e=>changeItem(item.id,{
+                hours:e.target.checked?{low:item.hours?.low.toString()??'',high:item.hours?.high.toString()??''}:null
+              })}/> Use custom effort range</label>
+              {edit.hours&&<>
+                <NumberField label="Minimum hours" value={edit.hours.low} max="100000" required
+                  change={low=>changeItem(item.id,{hours:{low,high:edit.hours!.high}})}/>
+                <NumberField label="Maximum hours" value={edit.hours.high} max="100000" required
+                  change={high=>changeItem(item.id,{hours:{low:edit.hours!.low,high}})}/>
+              </>}
+            </div>
+          </section>
+        })}
+        {!!estimate.excluded.length&&<details><summary>Excluded scope</summary><ul>{estimate.excluded.map(text=><li key={text}>{text}</li>)}</ul></details>}
+      </fieldset>
+      {error&&<p role="alert" className="block">{error}</p>}
+      <button className="primary" disabled={busy}>Save assumptions and recalculate</button>
+    </form>
+  </div>;
+}
+
+export function DownloadBrief({draft}:{draft:Draft}){
+  const [appendix,setAppendix]=useState(true), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
+  async function download(){
+    setBusy(true);
+    setNotice('');
+    try{
+      const response=await fetch('/api/brief.pdf?revision='+draft.revision+'&appendix='+appendix);
+      if(!response.ok){
+        const error=await response.json().catch(()=>({}));
+        throw Error(typeof error.detail==='string'?error.detail:'Could not prepare the PDF. Try again.');
+      }
+      const blob=await response.blob();
+      if(blob.type!=='application/pdf')throw Error('The server did not return a PDF.');
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]??'BriefReady.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+      setNotice('PDF ready.');
+    }catch(error){setNotice((error as Error).message)}
+    finally{setBusy(false)}
+  }
+  return <section className="pdf-export"><h3>PDF export</h3>
+    <div className="actions">
+      <button type="button" className="primary" disabled={busy} onClick={()=>void download()}>{busy?'Preparing PDF…':'Download PDF'}</button>
+      <label><input type="checkbox" checked={appendix} onChange={event=>setAppendix(event.target.checked)}/> Include detailed appendix</label>
+    </div>
+    <small>{appendix?'Executive summary, full brief, estimate details and any approved design references.':'One-page executive summary.'}</small>
+    {notice&&<p role="status">{notice}</p>}
+  </section>;
+}
+

@@ -1,0 +1,245 @@
+"""Deterministic planning estimates for evidence-backed scope."""
+from datetime import date, datetime
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+import re
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from .validation import scope_signature
+
+MODEL = "1.0"
+DEC = Decimal
+Hours = Annotated[Decimal, Field(ge=0, le=100_000, max_digits=8, decimal_places=2)]
+Money = Annotated[Decimal, Field(ge=0, le=1_000_000_000, max_digits=12, decimal_places=2)]
+PositiveRate = Annotated[Decimal, Field(gt=0, le=1_000_000, max_digits=9, decimal_places=2)]
+Capacity = Annotated[Decimal, Field(gt=0, le=168, max_digits=5, decimal_places=2)]
+Delay = Annotated[Decimal, Field(ge=0, le=260, max_digits=5, decimal_places=2)]
+Percent = Annotated[Decimal, Field(ge=0, le=100, max_digits=5, decimal_places=2)]
+Currency = Literal["INR", "USD", "EUR", "GBP", "CAD", "AUD"]
+Complexity = Literal["simple", "standard", "complex"]
+MULTIPLIERS = {"simple": DEC("0.75"), "standard": DEC("1"), "complex": DEC("1.5")}
+
+# Planning baselines for this prototype. Values are editable at the item level.
+CATALOGUE = [
+    (r"\b(?:web\s*site|web app)\b", "Website shell", 8, 14),
+    (r"\b(?:password recovery|password reset)\b", "Password recovery", 4, 8),
+    (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),
+    (r"\b(?:online payments?|payment gateway|accept payments?)\b", "Online payments", 12, 24),
+    (r"\b(?:booking|book an? (?:appointment|slot))\b", "Booking", 10, 20),
+    (r"\bsearch\b", "Search", 5, 10),
+    (r"\bdashboard\b", "Dashboard", 8, 18),
+    (r"\b(?:file uploads?|upload (?:files|images))\b", "File uploads", 6, 12),
+    (r"\b(?:PDF export|export (?:report|CSV|PDF))\b", "Export", 5, 10),
+    (r"\b(?:product catalogue|product catalog)\b", "Product catalogue", 8, 16),
+]
+EXCLUDED_WORDING = re.compile(r"\b(?:no|without|exclude[ds]?|never|out of scope|not required|not needed)\b", re.I)
+
+
+class HoursRange(BaseModel):
+    low: Hours
+    high: Hours
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.low > self.high:
+            raise ValueError("The minimum hours must be at or below the maximum.")
+        return self
+
+
+class EffortInput(BaseModel):
+    key: str = Field(max_length=100)
+    complexity: Complexity = "standard"
+    hours: HoursRange | None = None
+
+
+class Assumptions(BaseModel):
+    currency: Currency = "INR"
+    hourly_rate: PositiveRate | None = None
+    hours_per_week: Capacity | None = None
+    shared_setup: HoursRange = Field(default_factory=lambda: HoursRange(low=0, high=0))
+    testing_percent: Percent = DEC("0")
+    external_charges: Money = DEC("0")
+    sequencing_weeks: Delay = DEC("0")
+    start_date: date | None = None
+
+    @model_validator(mode="after")
+    def bounded_date(self):
+        if self.start_date and not 1900 <= self.start_date.year <= 2300:
+            raise ValueError("Enter a project start date between 1900 and 2300.")
+        return self
+
+
+class EstimateEdit(BaseModel):
+    revision: int
+    assumptions: Assumptions
+    items: list[EffortInput] = Field(default_factory=list, max_length=1500)
+
+
+def estimate_items(rows):
+    by_wording = {}
+    for row in sorted(rows, key=lambda item: item["field"] != "Features"):
+        if row["status"] != "Confirmed" or row["field"] not in ("Features", "Deliverables"):
+            continue
+        normalized = " ".join(row["quote"].lower().strip(" .;").split())
+        by_wording.setdefault(normalized, row)
+    return list(by_wording.values())
+
+
+def save_assumptions(project, state, edit):
+    rows = {r["id"]: r for r in estimate_items(state["rows"])}
+    new_inputs = {}
+    for item in edit.items:
+        if item.key not in rows or item.key in new_inputs:
+            raise ValueError("Scope items changed. Reload the estimate before saving.")
+        new_inputs[item.key] = dict(basis=scope_signature(rows[item.key]),
+                                   complexity=item.complexity,
+                                   hours=item.hours.model_dump(mode="json") if item.hours else None)
+    assumptions = edit.assumptions.model_dump(mode="json")
+    old = project.get("estimate_inputs", {})
+    # Retain historical overrides on non-current rows, without reusing mismatched evidence.
+    retained = {key: value for key, value in old.get("items", {}).items() if key not in rows}
+    items = {**retained, **new_inputs}
+    if old and Assumptions.model_validate(old["assumptions"]) == edit.assumptions and old.get("items") == items:
+        return False
+    project["estimate_inputs"] = dict(assumptions=assumptions, items=items, version=old.get("version", 0) + 1)
+    return True
+
+
+def budget_amount(text, currency):
+    token = {"₹": "INR", "€": "EUR", "£": "GBP"}
+    matches = re.findall(r"(INR|USD|EUR|GBP|CAD|AUD|₹|€|£)\s*([0-9][0-9,]*(?:\.[0-9]+)?)(?![\d,])", text, re.I)
+    if len(matches) != 1 or len(re.findall(r"\d[\d,]*(?:\.\d+)?", text)) != 1:
+        return None
+    unit, amount = matches[0]
+    # '$' alone is ambiguous. Require an explicit currency code for dollar currencies.
+    if token.get(unit, unit.upper()) != currency or re.search(r"\b(?:lakh|crore|million|thousand|approx(?:imately)?|between|at least)\b|\d\s*[kKmM]\b", text, re.I):
+        return None
+    return DEC(amount.replace(",", ""))
+
+
+def requested_date(text):
+    months = ("January|February|March|April|May|June|July|August|September|October|November|December"
+              "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec")
+    forms = [(r"\b\d{4}-\d{2}-\d{2}\b", "%Y-%m-%d"),
+             (rf"\b\d{{1,2}} (?:{months}) \d{{4}}\b", "%d %B %Y")]
+    if re.search(r"\b(?:between|after|around|before or after)\b", text, re.I):
+        return None
+    dates = []
+    for pattern, fmt in forms:
+        for part in re.findall(pattern, text, re.I):
+            try:
+                dates.append(datetime.strptime(part, fmt).date())
+            except ValueError:
+                try:
+                    dates.append(datetime.strptime(part, fmt.replace("%B", "%b")).date())
+                except ValueError:
+                    return None
+    return dates[0] if len(dates) == 1 else None
+
+
+def rounded(bounds, step):
+    if bounds is None:
+        return None
+    return {"low": float(bounds[0].quantize(step, rounding=ROUND_FLOOR)),
+            "high": float(bounds[1].quantize(step, rounding=ROUND_CEILING))}
+
+
+def item_estimate(row, saved):
+    settings = saved if saved.get("basis") == scope_signature(row) else {}
+    complexity = settings.get("complexity", "standard")
+    override = HoursRange.model_validate(settings["hours"]) if settings.get("hours") is not None else None
+    matches = [] if EXCLUDED_WORDING.search(row["quote"]) else [
+        (label, low, high) for pattern, label, low, high in CATALOGUE if re.search(pattern, row["quote"], re.I)
+    ]
+    bounds = None
+    if override:
+        source = "Custom range"
+        bounds = (override.low, override.high)
+    elif len(matches) == 1:
+        label, low, high = matches[0]
+        scale = MULTIPLIERS[complexity]
+        source = label + " baseline"
+        bounds = (low * scale, high * scale)
+    elif len(matches) > 1:
+        source = "Multiple capabilities. Set one combined range or split the requirement."
+    else:
+        source = "No catalogue match. Add an effort range."
+    return dict(id=row["id"], text=row["quote"], field=row["field"], priority=row.get("priority"),
+                complexity=complexity, override=override.model_dump(mode="json") if override else None,
+                source=source, hours=rounded(bounds, DEC("0.1"))), bounds
+
+
+def calculate(project, findings, blockers):
+    stored = project.get("estimate_inputs", {})
+    config = Assumptions.model_validate(stored.get("assumptions", {}))
+    rows = estimate_items(project["rows"])
+    unknown, breakdown, known = [], [], []
+    for row in rows:
+        item, bounds = item_estimate(row, stored.get("items", {}).get(row["id"], {}))
+        breakdown.append(item)
+        if bounds is None:
+            unknown.append(row["id"])
+        else:
+            known.append(bounds)
+
+    effort = None
+    if known:
+        setup = (config.shared_setup.low, config.shared_setup.high)
+        allowance = DEC(1) + config.testing_percent / 100
+        effort = tuple((sum(item[i] for item in known) + setup[i]) * allowance for i in range(2))
+    cost = tuple(hours * config.hourly_rate + config.external_charges for hours in effort) if effort and config.hourly_rate else None
+    duration = tuple(hours / config.hours_per_week + config.sequencing_weeks for hours in effort) if effort and config.hours_per_week else None
+
+    dependencies = [f["title"] for f in findings if f["category"] == "Dependency" and not f["resolved"]]
+    warnings = []
+    if not rows:
+        warnings.append("Confirm a feature or deliverable to start an estimate.")
+    if unknown:
+        warnings.append(f"{len(unknown)} confirmed scope item(s) need an effort range. Totals cover items with a range.")
+    if not config.hourly_rate:
+        warnings.append("Enter an hourly rate to calculate cost.")
+    if not config.hours_per_week:
+        warnings.append("Enter productive hours per week to calculate duration.")
+    if dependencies:
+        warnings.append("Timing remains conditional on unresolved dependencies: " + ", ".join(dependencies) + ".")
+    if blockers and not dependencies:
+        warnings.append("Scope still has blocking decisions. Review it before relying on these ranges.")
+
+    client = {field.lower(): [r["quote"] for r in project["rows"] if r["field"]==field and r["status"]=="Confirmed"]
+              for field in ("Budget", "Deadline")}
+    complete_scope = not unknown and not blockers
+    budget = budget_amount(client["budget"][0], config.currency) if len(client["budget"]) == 1 else None
+    deadline = requested_date(client["deadline"][0]) if len(client["deadline"]) == 1 else None
+    comparison = {}
+    if budget is not None and cost and complete_scope:
+        comparison["budget"] = ("Above the stated budget" if cost[0] > budget else
+                                "Within the stated budget" if cost[1] <= budget else "The upper estimate exceeds the stated budget")
+    if deadline and config.start_date and duration and complete_scope:
+        days = DEC((deadline - config.start_date).days)
+        comparison["deadline"] = ("Estimated finish falls after the requested deadline" if duration[0] * 7 > days else
+                                  "Estimated range fits the requested deadline" if duration[1] * 7 <= days else "The upper duration may miss the requested deadline")
+    excluded = list(dict.fromkeys(r["quote"] for r in project["rows"] if r["status"] == "Excluded"))
+    return dict(model=MODEL, revision=project.get("revision", 0), assumptions_version=stored.get("version", 0),
+                assumptions=config.model_dump(mode="json"), items=breakdown, warnings=warnings,
+                effort=rounded(effort, DEC("0.1")), cost=rounded(cost, DEC("1")), duration=rounded(duration, DEC("0.1")),
+                client=client, comparison=comparison, excluded=excluded,
+                status="partial" if unknown and effort else "conditional" if warnings and effort else "complete" if effort else "unavailable")
+
+
+def range_text(value, unit, pending="To be confirmed"):
+    if value is None:
+        return pending
+    return f"{value['low']:,.1f}".removesuffix(".0") + " - " + f"{value['high']:,.1f}".removesuffix(".0") + " " + unit
+
+
+def estimate_lines(estimate):
+    assumptions = estimate["assumptions"]
+    return [
+        f"Indicative estimate ({estimate['status']}, model {estimate['model']}, assumptions v{estimate['assumptions_version']})",
+        "Effort: " + range_text(estimate["effort"], "hours"),
+        "Cost: " + range_text(estimate["cost"], assumptions["currency"]),
+        "Duration: " + range_text(estimate["duration"], "elapsed weeks"),
+        *estimate["warnings"],
+    ]
+

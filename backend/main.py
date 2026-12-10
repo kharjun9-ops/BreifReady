@@ -15,6 +15,7 @@ from . import provider
 from .interview import apply_action, reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
 from . import visuals
+from .estimates import EstimateEdit, save_assumptions
 
 app = FastAPI(title="BriefReady")
 DB = Path(os.getenv("BRIEFREADY_DB", ".local/briefready.sqlite3"))
@@ -250,7 +251,7 @@ def review_scope(body: ReviewAction, request: Request):
             if state["approval"]["current"]:
                 return state
             snapshot = {key: state[key] for key in (
-                "original", "rows", "evidence", "validation", "criteria", "brief", "checklist", "questions", "score"
+                "original", "rows", "evidence", "validation", "criteria", "brief", "checklist", "questions", "score", "estimate"
             )}
             if state["visuals"]["approved"]:
                 snapshot["visuals"] = state["visuals"]
@@ -276,6 +277,50 @@ def review_scope(body: ReviewAction, request: Request):
             source = add_source(project, "Reviewed acceptance criterion", text)
             project.setdefault("criteria_decisions", {})[body.key] = dict(basis=scope_signature(row), source=source)
         return save_scope(db, owner, project, state, source)
+
+
+@app.post("/api/estimate")
+def change_estimate(body: EstimateEdit, request: Request):
+    with connection() as db:
+        owner, project = at_revision(db, request, body.revision)
+        before = report(project)
+        try:
+            changed = save_assumptions(project, before, body)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        return save_scope(db, owner, project, before) if changed else before
+
+
+@app.get("/api/brief.pdf")
+def export_brief(request: Request, revision: int, appendix: bool = True):
+    from .brief_pdf import REFS, build_pdf
+
+    images = []
+    with connection() as db:
+        db.execute("BEGIN")
+        owner, project = current(db, request)
+        if revision != project["revision"]:
+            raise HTTPException(409, "This draft changed. Reload before downloading its current revision.")
+        state = report(project)
+        handoff = state["approval"]["latest"] if state["approval"]["current"] else state
+        direction = handoff.get("visuals", {})
+        if appendix and direction.get("approved"):
+            for key, label, *_ in visuals.CATALOGUE:
+                if key in direction["assets"]:
+                    path = REFS / (key + ".png")
+                    if path.is_file():
+                        images.append((label + " | " + visuals.OWN_ASSETS, path.read_bytes()))
+            for key in direction["uploads"]:
+                row = db.execute("SELECT label,image FROM reference_uploads WHERE owner=? AND id=?",
+                                 (owner, key)).fetchone()
+                if row:
+                    images.append((row[0] + " | Client upload", row[1]))
+    output = build_pdf(state, appendix, images)
+    designation = "approved" if state["approval"]["current"] else "draft"
+    return Response(output, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="BriefReady-{designation}-r{revision}.pdf"',
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @app.get("/api/visuals/catalogue")

@@ -1,15 +1,17 @@
 import {useState} from 'react';
 import type {Draft, Row} from './main';
+import {EstimateSummary} from './Estimate';
+import type {Estimate} from './Estimate';
 import './review.css';
 
 export type EvidenceCheck = {state:'linked'|'review'|'invalid'; source:string; context:string|null; message:string};
 export type Finding = {id:string; category:string; title:string; message:string; critical:boolean; rows:string[];
   decision:string[]|null; resolved:{text:string;source:string}|null};
 export type Criterion = {row:string; requirement:string; state:string; text:string};
-export type Snapshot = {revision:number; approved_at:string; brief:string; checklist:string; questions:string};
+export type Snapshot = {revision:number; approved_at:string; brief:string; checklist:string; questions:string; estimate?:Estimate};
 export type Approval = {current:boolean; eligible:boolean; latest:Snapshot|null};
 export type ReviewAction = (kind:'dependency'|'criterion'|'approve', key?:string, text?:string, reviewed?:boolean)=>Promise<void>;
-type Props = {draft:Draft; busy:boolean; review:ReviewAction; edit:(row:Row)=>void; grill:()=>void};
+type Props = {draft:Draft; busy:boolean; review:ReviewAction; edit:(row:Row)=>void; grill:()=>void; estimate:()=>void};
 
 export function EvidenceLink({check}:{check:EvidenceCheck}){
   return <div className="evidence-link">
@@ -84,6 +86,9 @@ export function Review(props:Props){
     </section>
     <section className="review-group final-review">
       <h3>Final approval</h3>
+      <div className="row"><h4>Indicative estimate</h4><button onClick={props.estimate}>Review assumptions</button></div>
+      {current&&!latest?.estimate?<small>This approved revision has no recorded estimate.</small>:
+        <EstimateSummary estimate={current&&latest?.estimate?latest.estimate:draft.estimate}/>}
       {current&&latest?<p className="approval-status">Revision {latest.revision} approved on <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time>.</p>:
       <>
         {!eligible&&<div className="block"><b>Resolve these items before approval</b><ul>{draft.blockers.map(b=><li key={b}>{b}</li>)}</ul></div>}
