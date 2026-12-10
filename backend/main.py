@@ -18,7 +18,7 @@ from .interview import apply_action, reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
 from . import visuals
 from .estimates import EstimateEdit, save_assumptions
-from .guards import WorkspaceGuard
+from .guards import WorkspaceGuard, public_origin, uses_https
 
 app = FastAPI(title="BriefReady")
 app.add_middleware(WorkspaceGuard)
@@ -177,7 +177,7 @@ def create(body: Intake, request: Request, response: Response):
         db.execute("INSERT INTO drafts(owner,revision,data,expires_at) VALUES(?,?,?,?)",
                    (owner, 1, json.dumps(project), now + SESSION_SECONDS))
     response.set_cookie("briefready", owner, httponly=True, samesite="strict",
-                        secure=request.url.scheme=="https", max_age=SESSION_SECONDS)
+                        secure=uses_https(request.url.scheme, public_origin()), max_age=SESSION_SECONDS)
     return report(project)
 
 
@@ -230,7 +230,8 @@ def delete(request: Request, response: Response, revision: int | None = None):
         db.execute("DELETE FROM drafts WHERE owner=?", (owner,))
         db.execute("DELETE FROM notes WHERE owner=?", (owner,))
         db.execute("DELETE FROM reference_uploads WHERE owner=?", (owner,))
-    response.delete_cookie("briefready")
+    response.delete_cookie("briefready", httponly=True, samesite="strict",
+                           secure=uses_https(request.url.scheme, public_origin()))
 
 
 class ScopeAction(BaseModel):
