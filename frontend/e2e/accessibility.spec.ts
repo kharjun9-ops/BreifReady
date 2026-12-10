@@ -12,6 +12,10 @@ test('keyboard navigation and automated accessibility checks across the workflow
   test.setTimeout(90000);
   await page.setViewportSize({width:320,height:720});
   await page.goto('/');
+  await expect(page.getByRole('heading',{name:'From vague ideas to clear briefs.'})).toBeVisible();
+  await scan(page,'Overview');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goto('/workspace');
   await expect(page.getByLabel('Project request')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Skip to main content'})).toBeFocused();

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 import uvicorn
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,7 +15,13 @@ from .main import app
 if not (FRONTEND / "index.html").is_file():
     raise SystemExit("Build the frontend first: from frontend/ run npm ci and npm run build.")
 
-app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="workspace")
+@app.get("/workspace", include_in_schema=False)
+@app.get("/workspace/", include_in_schema=False)
+def workspace_page():
+    return FileResponse(FRONTEND / "index.html")
+
+
+app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="landing")
 
 if __name__ == "__main__":
     port = int(os.getenv("BRIEFREADY_DEMO_PORT", "5180"))

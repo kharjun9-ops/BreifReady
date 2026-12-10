@@ -15,7 +15,7 @@ Set-Location ..
 python -m backend.judge_demo
 ```
 
-Open [the local judging demo](http://127.0.0.1:5180/). On Bash or zsh, activate with `source .venv/bin/activate`. The demo binds to this computer and uses `.local/judge-demo.sqlite3`. Start a clean browser profile to show a fresh intake. The primary demo uses local rules with no credentials. Use the optional voice controls only when the browser offers them and the speaker consents.
+Open [the local judging demo](http://127.0.0.1:5180/) and select **Enter workspace**, or go directly to [the workspace](http://127.0.0.1:5180/workspace). On Bash or zsh, activate with `source .venv/bin/activate`. The demo binds to this computer and uses `.local/judge-demo.sqlite3`. Start a clean browser profile to show a fresh intake. The primary demo uses local rules with no credentials. Use the optional voice controls only when the browser offers them and the speaker consents.
 
 ## Six-minute walkthrough
 

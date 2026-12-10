@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 
 test('save an estimate and download the current draft as a PDF',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Create a website. Our budget is ₹50,000.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Visuals',exact:true}).click();

@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {Grill, Scope, Scratchpad} from './Discovery';
@@ -10,6 +10,8 @@ import type {Direction} from './Visuals';
 import {VoiceInput} from './Voice';
 import {DownloadBrief, Estimates} from './Estimate';
 import type {Estimate} from './Estimate';
+import {Landing} from './Landing';
+import {PixelRift} from './LandingEffects';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
@@ -99,7 +101,7 @@ function App(){
   const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
   const chars=Array.from(draft?.original??'');
   const handoff = draft?.approval.current && draft.approval.latest ? draft.approval.latest : draft;
-  return <><a className="skip-link" href="#main-content">Skip to main content</a><header><div className="brand"><b aria-hidden="true">B</b> BriefReady</div><span>Team TechChase</span></header><main id="main-content" tabIndex={-1}>
+  return <><a className="skip-link" href="#main-content">Skip to main content</a><header><a href="/" className="brand workspace-home" title="BriefReady overview"><b aria-hidden="true">B</b> BriefReady</a><span>Team TechChase</span></header><main id="main-content" tabIndex={-1}>
     <div ref={noticeBox} tabIndex={-1} className={'notice'+(failure?' notice-error':'')}>
       <div role={failure?'alert':'status'}>{notice}</div>
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
@@ -158,5 +160,57 @@ function App(){
     </aside></div></>}
   </main></>
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+function onWorkspacePath(){
+  return location.pathname==='/workspace'||location.pathname==='/workspace/';
+}
+
+function BriefReady(){
+  const [workspace,setWorkspace]=useState(onWorkspacePath);
+  const [transition,setTransition]=useState(false);
+  const entering=useRef(false);
+  const busy=useRef(false);
+  const openWorkspace=useCallback(()=>{
+    if(!onWorkspacePath())history.pushState(null,'','/workspace');
+    window.scrollTo({top:0,behavior:'instant'});
+    setWorkspace(true);
+  },[]);
+  const endTransition=useCallback(()=>{busy.current=false;setTransition(false)},[]);
+
+  useEffect(()=>{
+    function onPop(){
+      busy.current=false;
+      entering.current=false;
+      setTransition(false);
+      setWorkspace(onWorkspacePath());
+    }
+    window.addEventListener('popstate',onPop);
+    return ()=>window.removeEventListener('popstate',onPop);
+  },[]);
+  useEffect(()=>{
+    document.title=workspace?'BriefReady · Discovery workspace':'BriefReady · From vague ideas to clear briefs';
+    if(workspace&&!transition&&entering.current){
+      entering.current=false;
+      document.getElementById('main-content')?.focus({preventScroll:true});
+    }
+  },[workspace,transition]);
+
+  function enter(event:React.MouseEvent<HTMLAnchorElement>){
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+    event.preventDefault();
+    if(busy.current)return;
+    entering.current=true;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      openWorkspace();
+      return;
+    }
+    busy.current=true;
+    setTransition(true);
+  }
+  return <>
+    {workspace?<App/>:<Landing onEnter={enter}/>}
+    {transition&&<PixelRift swap={openWorkspace} finish={endTransition}/>}
+  </>;
+}
+
+createRoot(document.getElementById('root')!).render(<BriefReady/>);
 

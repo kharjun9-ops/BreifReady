@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 
 test('resolve conflict, review criteria, approve and return to draft after an edit',async({page,context})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Create a website. Registration is mandatory. Allow guest checkout.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Review',exact:true}).click();

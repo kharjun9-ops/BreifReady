@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 
 test('reference selection and upload enter the handoff after design approval',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Build a modern website quickly.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Visuals',exact:true}).click();
@@ -40,7 +40,7 @@ test('microphone denial leaves the text intake usable',async({page})=>{
     }
     Object.defineProperty(window,'SpeechRecognition',{value:DeniedSpeech});
   });
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByText('Voice input',{exact:true}).click();
   await page.getByLabel('Allow browser speech processing').check();
   await page.getByRole('button',{name:'Push to talk'}).click();
@@ -74,7 +74,7 @@ test('speech is opt-in, transcripts are editable, and the question plays on requ
       }
     }});
   });
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByText('Voice input',{exact:true}).click();
   await expect(page.getByRole('button',{name:'Push to talk'})).toBeDisabled();
   await page.getByLabel('Allow browser speech processing').check();

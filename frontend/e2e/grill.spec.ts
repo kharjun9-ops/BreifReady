@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('answer, defer, prioritise and resume the live scope',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Accept online payments. Require customer login.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Grill Me',exact:true}).click();

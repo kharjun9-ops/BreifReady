@@ -3,7 +3,7 @@ import {expect, test} from '@playwright/test';
 for (const width of [390, 1440]) {
   test('review and resume at width '+width, async ({page, context}) => {
     await page.setViewportSize({width,height:900});
-    await page.goto('/');
+    await page.goto('/workspace');
     await page.getByLabel('Project request').fill('Build a modern website quickly.');
     await page.getByRole('button',{name:'Analyse request'}).click();
     await expect(page.getByText('Original request',{exact:true})).toBeVisible();

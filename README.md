@@ -3,6 +3,8 @@ AI-powered project discovery and requirement validation platform developed by Te
 
 For the one-server local demo, setup instructions, a six-minute walkthrough, and technical disclosures, see the [BriefReady judging guide](docs/JUDGING.md).
 
+The project overview is at `/`. **Enter workspace** opens the existing app at `/workspace`. The overview respects reduced motion. Use the workspace address to open a draft directly.
+
 ## Run the discovery workspace
 
 From the repository root, use a project Python virtual environment. Install the backend with `python -m pip install -r backend/requirements.txt` and run `python -m uvicorn backend.main:app --reload`. In a second terminal, enter `frontend`, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. The browser sends API requests through Vite to port 8000.

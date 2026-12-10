@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 test('a judge can take one request from evidence through approved PDF', async ({page,context},info)=>{
   test.setTimeout(75000);
   await page.goto('/');
+  await page.getByRole('link',{name:'Enter workspace'}).first().click();
+  await page.waitForURL('**/workspace');
   const original='Create a website. Require customer login. The design should be modern. Our budget is ₹50,000.';
   await page.getByLabel('Project request').fill(original);
   await page.getByRole('button',{name:'Analyse request'}).click();
@@ -68,13 +70,13 @@ test('a judge can take one request from evidence through approved PDF', async ({
 });
 
 test('a stale tab keeps the entered decision and offers recovery',async({page,context})=>{
-  await page.goto('/');
+  await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Create a website.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Add decision',exact:true}).click();
   await page.getByLabel('Decision or correction').fill('Local unsaved decision');
   const other=await context.newPage();
-  await other.goto('/');
+  await other.goto('/workspace');
   await other.getByRole('button',{name:'Add decision',exact:true}).click();
   await other.getByLabel('Decision or correction').fill('New decision in the other tab');
   await other.getByRole('button',{name:'Save decision'}).click();

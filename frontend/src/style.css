@@ -6,6 +6,7 @@
 .workspace>article{grid-column:2;grid-row:1;min-width:0}
 .workspace>aside{grid-column:1;grid-row:1;min-width:0}
 .source-shortcut{display:inline-block;font-size:.86rem;color:#22553e;margin:10px 0 -12px}
+.workspace-home{color:inherit;text-decoration:none}
 .workspace>article:focus-visible,.workspace>aside:focus-visible,main:focus-visible{outline-offset:5px}
 @media(max-width:760px){
   .workspace>article{grid-column:1;grid-row:1}
