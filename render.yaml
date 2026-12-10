@@ -5,5 +5,7 @@ services:
     plan: free
     healthCheckPath: /healthz
     envVars:
+      - key: PORT
+        value: "10000"
       - key: BRIEFREADY_DB
         value: /tmp/briefready.sqlite3
