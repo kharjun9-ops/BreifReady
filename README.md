@@ -1,11 +1,13 @@
-# BreifReady
+# BriefReady
 AI-powered project discovery and requirement validation platform developed by Team TechChase.
+
+For the one-server local demo, setup instructions, a six-minute walkthrough, and technical disclosures, see the [BriefReady judging guide](docs/JUDGING.md).
 
 ## Run the discovery workspace
 
 From the repository root, use a project Python virtual environment. Install the backend with `python -m pip install -r backend/requirements.txt` and run `python -m uvicorn backend.main:app --reload`. In a second terminal, enter `frontend`, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. The browser sends API requests through Vite to port 8000.
 
-Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfamiliar requirements or group clauses too broadly. Review source wording and correct decisions before handing off a draft. Field completion requires explicit review. Changes to confirmed decisions update both the brief and checklist. The browser session cookie grants access to one draft. SQLite stores drafts under `.local/`; override the path with `BRIEFREADY_DB`. Delete a draft from the source panel. Clearing the cookie prevents resuming it.
+Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfamiliar requirements or group clauses too broadly. Review source wording and correct decisions before handing off a draft. Field completion requires explicit review. Changes to confirmed decisions update both the brief and checklist. The browser session cookie grants access to one draft for 30 days. SQLite stores drafts under `.local/`; override the path with `BRIEFREADY_DB`. Delete a draft from the source panel. Clearing the cookie prevents resuming it. Expired drafts are purged when a new one is created.
 
 ## Verification and disclosures
 
@@ -25,6 +27,6 @@ Open **Estimate** once the confirmed scope is available. Enter an hourly rate an
 
 Open **Handoff** and select **Download PDF**. The default export contains a one-page executive summary and a detailed appendix with the current brief, questions, checklist, estimate assumptions, blockers, and approved visual references. Turn off the appendix for a summary-only PDF. Export uses the current approved snapshot or a labelled draft. Editing an estimate requires review again. ReportLab renders locally on the backend and embeds DejaVu Sans under the bundled font licence. The app displays more characters than the PDF font covers, so the PDF represents unsupported glyphs by their Unicode code points.
 
-Run `python -m pip install -r backend/requirements-dev.txt` and `python -m pytest backend` from the root. From `frontend`, run `npm run build` and `npx playwright test` with the backend virtual environment active. Browser tests start their own local servers and use Microsoft Edge by default. Set `BROWSER_CHANNEL=chrome` for installed Chrome.
+Run `python -m pip install -r backend/requirements-dev.txt` and `python -m pytest backend` from the root. From `frontend`, run `npm run test:e2e` with the backend virtual environment active. Browser tests build and run the local judging server and use Microsoft Edge by default. Set `BROWSER_CHANNEL=chrome` for installed Chrome.
 
 The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill) for typography, shared edges, restrained interaction, and a real product workspace. Codex assisted implementation. Analysis is local by default. To enable optional AI review, set the backend environment variables in `.env.example` to an approved HTTPS chat-completions endpoint, model, and optional key. The user explicitly authorizes sending the original request to the displayed host. Additional verified quotations enter review as unclear. A provider failure leaves the local draft available.

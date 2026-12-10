@@ -407,3 +407,9 @@ User previously discussed building with browser Codex; no source repository, bra
 Paste: “I need a modern website for my clothing business with customer login and online payments. I need it as soon as possible.” Show original and evidence, gaps, readiness, a design-reference question, conditional payment question, a confirmed answer and live score update. Add or reject a suggestion, prioritise scope, show an indicative estimate with explicit fictional demo rates, review an acceptance criterion and blocker, generate editable brief with unresolved fields, copy client questions, approve when appropriate and export PDF. Do not invent features, claim exact cost, or build the clothing website itself.
 
 Keep this document updated only for confirmed scope decisions or verified progress; use a clearly labelled decision log for changes. See `AGENTS.md` for how Codex should work.
+
+## 19. Verified local implementation
+
+- Milestones 1–5 are implemented in the workspace: sourced intake, the adaptive interview, visual references and optional voice, scope and acceptance review, revision approval, estimates, and PDF export.
+- Milestone 6 added same-origin request checks, session expiry, bounded requests, clearer stale-revision recovery, and keyboard navigation. The judging walkthrough exercises the same built UI and API as the single-server local demo.
+- The approved synthetic demo produces the one-page summary and detailed appendix with scope, reviewed criteria, estimate, and approved visual reference. See [the judging guide](docs/JUDGING.md) for setup, verification evidence, disclosures, and limits.

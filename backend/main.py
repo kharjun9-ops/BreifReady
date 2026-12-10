@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
+from threading import Lock
+from time import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -16,36 +18,53 @@ from .interview import apply_action, reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
 from . import visuals
 from .estimates import EstimateEdit, save_assumptions
+from .guards import WorkspaceGuard
 
 app = FastAPI(title="BriefReady")
+app.add_middleware(WorkspaceGuard)
 DB = Path(os.getenv("BRIEFREADY_DB", ".local/briefready.sqlite3"))
+SESSION_SECONDS = 30 * 24 * 60 * 60
+_initialized = None
+_schema_lock = Lock()
 
 
-@contextmanager
-def connection():
-    DB.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB)
-    try:
+def initialize(db, path):
+    global _initialized
+    with _schema_lock:
+        if _initialized == path:
+            return
+        db.execute("PRAGMA journal_mode=WAL")
         with db:
-            db.execute("CREATE TABLE IF NOT EXISTS drafts(owner TEXT PRIMARY KEY, revision INTEGER, data TEXT NOT NULL)")
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""CREATE TABLE IF NOT EXISTS drafts(
+                owner TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL, expires_at INTEGER NOT NULL
+            )""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(drafts)")}
+            if "expires_at" not in columns:
+                db.execute("ALTER TABLE drafts ADD COLUMN expires_at INTEGER")
+                db.execute("UPDATE drafts SET expires_at=?", (int(time()) + SESSION_SECONDS,))
+            db.execute("CREATE INDEX IF NOT EXISTS drafts_by_expiry ON drafts(expires_at)")
             db.execute("CREATE TABLE IF NOT EXISTS notes(owner TEXT PRIMARY KEY, version INTEGER NOT NULL, text TEXT NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS reference_uploads(
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, label TEXT NOT NULL,
                 width INTEGER NOT NULL, height INTEGER NOT NULL, image BLOB NOT NULL
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS references_by_owner ON reference_uploads(owner)")
+        _initialized = path
+
+
+@contextmanager
+def connection():
+    path = DB.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=8)
+    try:
+        initialize(db, path)
+        db.execute("PRAGMA secure_delete=ON")
+        with db:
             yield db
     finally:
         db.close()
-
-
-@app.middleware("http")
-async def protect(request: Request, call_next):
-    if request.method in ("POST", "PATCH", "DELETE") and request.headers.get("x-briefready") != "workspace":
-        return Response(status_code=403)
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    return response
 
 
 class Intake(BaseModel):
@@ -65,7 +84,7 @@ class Edit(BaseModel):
 
 def current(db, request):
     owner = request.cookies.get("briefready")
-    row = db.execute("SELECT data FROM drafts WHERE owner=?", (owner,)).fetchone()
+    row = db.execute("SELECT data FROM drafts WHERE owner=? AND expires_at>?", (owner, int(time()))).fetchone()
     if not row:
         raise HTTPException(404, "No saved draft")
     return owner, json.loads(row[0])
@@ -111,8 +130,7 @@ def resume(request: Request):
 
 @app.get("/api/provider")
 def provider_status():
-    from urllib.parse import urlparse
-    return {"enabled": provider.available(), "host": urlparse(os.getenv("BRIEFREADY_AI_URL","")).hostname}
+    return {"enabled": provider.available(), "host": provider.host()}
 
 
 @app.post("/api/assist")
@@ -148,11 +166,18 @@ def create(body: Intake, request: Request, response: Response):
     owner = secrets.token_urlsafe(32)
     project = dict(original=body.original, input_mode=body.input_mode, rows=extract(body.original),
                    reviewed=[], sources=[], revision=1)
+    now = int(time())
     with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM notes WHERE owner IN (SELECT owner FROM drafts WHERE expires_at<=?)", (now,))
+        db.execute("DELETE FROM reference_uploads WHERE owner IN (SELECT owner FROM drafts WHERE expires_at<=?)", (now,))
+        db.execute("DELETE FROM drafts WHERE expires_at<=?", (now,))
         if db.execute("SELECT 1 FROM drafts WHERE owner=?", (request.cookies.get("briefready"),)).fetchone():
             raise HTTPException(409, "A draft already exists. Reload to resume.")
-        db.execute("INSERT INTO drafts VALUES(?,?,?)", (owner, 1, json.dumps(project)))
-    response.set_cookie("briefready", owner, httponly=True, samesite="strict", secure=request.url.scheme=="https", max_age=2592000)
+        db.execute("INSERT INTO drafts(owner,revision,data,expires_at) VALUES(?,?,?,?)",
+                   (owner, 1, json.dumps(project), now + SESSION_SECONDS))
+    response.set_cookie("briefready", owner, httponly=True, samesite="strict",
+                        secure=request.url.scheme=="https", max_age=SESSION_SECONDS)
     return report(project)
 
 
@@ -195,9 +220,13 @@ def edit(body: Edit, request: Request):
 
 
 @app.delete("/api/draft", status_code=204)
-def delete(request: Request, response: Response):
+def delete(request: Request, response: Response, revision: int | None = None):
     with connection() as db:
-        owner, _ = current(db, request)
+        if revision is None:
+            db.execute("BEGIN IMMEDIATE")
+            owner, _ = current(db, request)
+        else:
+            owner, _ = at_revision(db, request, revision)
         db.execute("DELETE FROM drafts WHERE owner=?", (owner,))
         db.execute("DELETE FROM notes WHERE owner=?", (owner,))
         db.execute("DELETE FROM reference_uploads WHERE owner=?", (owner,))
@@ -425,8 +454,6 @@ def read_note(request: Request):
 
 @app.put("/api/note")
 def save_note(body: Note, request: Request):
-    if request.headers.get("x-briefready") != "workspace":
-        raise HTTPException(403)
     with connection() as db:
         db.execute("BEGIN IMMEDIATE")
         owner, _ = current(db, request)

@@ -2,13 +2,30 @@
 import json
 import os
 import re
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .domain import FIELDS
 
 
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def host():
+    try:
+        endpoint = urlsplit(os.getenv("BRIEFREADY_AI_URL", ""))
+        if endpoint.scheme == "https" and endpoint.hostname and endpoint.username is None and not endpoint.fragment:
+            endpoint.port
+            return endpoint.hostname
+    except ValueError:
+        pass
+    return None
+
+
 def available():
-    return bool(os.getenv("BRIEFREADY_MODEL") and os.getenv("BRIEFREADY_AI_URL", "").startswith("https://"))
+    return bool(os.getenv("BRIEFREADY_MODEL") and host())
 
 
 def candidates(original):
@@ -23,7 +40,7 @@ def candidates(original):
     if key := os.getenv("BRIEFREADY_AI_KEY"):
         headers["Authorization"] = "Bearer " + key
     request = Request(os.environ["BRIEFREADY_AI_URL"], data=json.dumps(data).encode(), headers=headers)
-    with urlopen(request, timeout=15) as response:
+    with build_opener(NoRedirects()).open(request, timeout=15) as response:
         payload = json.loads(response.read(250000))
     items = json.loads(payload["choices"][0]["message"]["content"])["items"]
     if not isinstance(items, list) or len(items) > 100:
