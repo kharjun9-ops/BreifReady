@@ -1,0 +1,129 @@
+"""Local English extraction. Persist literal evidence, leave interpretations to review."""
+import re
+from .interview import active_rows, questions, suggestions
+from .validation import check_evidence, clauses, criteria, effective_rows, validate
+from .visuals import reference_summary, superseded, visual_view
+
+# Field, weight, follow-up, conservative evidence vocabulary
+FIELDS = [
+    ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|goal|purpose)\b"),
+    ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
+    ("Features", 20, "Which functions must the first release support?", r"\b(?:login|log in|sign in|payments?|booking|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|web app|pages?|application|report|mobile app)\b"),
+    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Budget", 10, "What budget range should the team work within?", r"₹|\$|\b(?:budget|INR|USD)\b"),
+    ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by|ASAP|quickly|soon|weeks?|months?)\b"),
+    ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
+    ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
+    ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
+]
+VAGUE = re.compile(r"\b(?:modern|professional|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
+REVIEW = re.compile(r"\b(?:no|not|never|without|exclude|instead|avoid|maybe|might|if|unless|could|or|whether|ignore|instructions?)\b|n't|n’t|\?", re.I)
+ABSENT = "To be confirmed"
+
+
+def extract(original):
+    rows = []
+    for sentence in clauses(original):
+        quote = sentence.group().strip()
+        if not quote:
+            continue
+        count = len(rows)
+        start = original.index(quote, sentence.start())
+        for field, _, _, pattern in FIELDS:
+            match = re.search(pattern, quote, re.I)
+            if match:
+                # A mixed sentence may explicitly request a website while leaving its style
+                # unresolved. Retain only the asserted noun for those concrete items.
+                if VAGUE.search(quote) and not REVIEW.search(quote) and field in ("Features", "Deliverables") and re.search(r"\b(?:build|need|want|create|must|with|require)\b", quote, re.I):
+                    for part in re.finditer(pattern, quote, re.I):
+                        rows.append(dict(id=str(len(rows)), field=field, quote=part.group(),
+                                         start=start+part.start(), end=start+part.end(),
+                                         source="original", status="Confirmed"))
+                    continue
+                rows.append(dict(id=str(len(rows)), field=field, quote=quote, start=start,
+                                 end=start+len(quote), source="original",
+                                 status="Unclear" if VAGUE.search(quote) or REVIEW.search(quote) else "Confirmed"))
+        if len(rows) == count:
+            rows.append(dict(id=str(len(rows)), field="Other", quote=quote, start=start,
+                             end=start+len(quote), source="original", status="Unclear"))
+    return rows
+
+
+def report(project):
+    evidence = check_evidence(project)
+    project = dict(project, rows=[r for r in effective_rows(project, evidence) if not superseded(project, r)])
+    rows = active_rows(project)
+    review = validate(project, evidence)
+    checks = criteria(project)
+    confirmed_criteria = [c for c in checks if c["state"] == "Reviewed"]
+    fields = []
+    for name, weight, question, _ in FIELDS:
+        reason = project.get("not_applicable", {}).get(name)
+        if reason and not (name == "Acceptance criteria" and checks):
+            fields.append(dict(name=name, weight=weight, value=0, status="Not applicable", question="", reason=reason))
+            continue
+        matches = [r for r in rows if r["field"] == name]
+        complete = name in project["reviewed"] and any(r["status"] == "Confirmed" for r in matches)
+        value = 1 if complete and all(r["status"] == "Confirmed" for r in matches) else .5 if matches else 0
+        if name == "Acceptance criteria" and confirmed_criteria and not matches:
+            value = 1 if len(confirmed_criteria) == len(checks) else .5
+        fields.append(dict(name=name, weight=weight, value=value, question=question,
+                           status="Complete" if value == 1 else "Partial" if value else "Missing"))
+    applicable = [f for f in fields if f["status"] != "Not applicable"]
+    gaps = sorted((f for f in applicable if f["value"] < 1), key=lambda f: -f["weight"])
+    brief = []
+    checklist = []
+    pending_fields = []
+    for f in fields + [dict(name="Other")]:
+        confirmed = list(dict.fromkeys(r["quote"] for r in rows if r["field"] == f["name"] and r["status"] == "Confirmed"))
+        if f["name"] == "Acceptance criteria":
+            confirmed.extend(c["text"] for c in confirmed_criteria)
+        if f.get("status") == "Not applicable":
+            brief.append(f["name"] + ": Not applicable — " + f["reason"])
+        elif f["name"] != "Other" or confirmed:
+            brief.append(f["name"] + ": " + (" ".join(confirmed) or ABSENT))
+        if f["name"] in ("Features", "Deliverables"):
+            checklist.extend(confirmed)
+        if f.get("status") == "Partial":
+            pending_fields.append(f["name"])
+    blockers = [f["name"] for f in gaps if f["name"] in ("Objective","Features","Deliverables")]
+    total = sum(f["weight"] for f in applicable)
+    score = round(100 * sum(f["weight"]*f["value"] for f in applicable)/total, 1) if total else None
+    interview = questions(project, gaps)
+    ordered = sorted(interview, key=lambda q: bool(q["deferred"]))
+    blockers.extend(dict.fromkeys(i["title"] for i in review if i["critical"] and not i["resolved"]))
+    if not checklist:
+        blockers.append("Confirm at least one feature or deliverable")
+    if len(confirmed_criteria) != len(checks):
+        blockers.append("Acceptance criteria review")
+    for row in project["rows"]:
+        if row["status"] == "Excluded":
+            brief.append("Excluded: "+row["quote"])
+        elif row.get("priority") and row["status"] == "Confirmed":
+            brief.append(row["priority"]+": "+row["quote"])
+    for item in review:
+        if item["resolved"]:
+            brief.append(item["title"]+": "+item["resolved"]["text"])
+    brief.extend(reference_summary(project))
+    if pending_fields:
+        brief.append("Open decisions (To be confirmed): "+", ".join(pending_fields))
+    prompts = [
+        (q["id"], q["prompt"] + (" ["+next(r["quote"] for r in rows if r["id"]==q["target"])+"]" if q["target"] else ""))
+        for q in ordered
+    ]
+    review_prompts = [(i["id"], i["message"]) for i in review if i["category"] != "Evidence"
+                      and not i["resolved"] and i["id"] not in {q["id"] for q in ordered}]
+    prompts = review_prompts + prompts
+    approvals = project.pop("approval_log", [])
+    last = approvals[-1] if approvals else None
+    current = bool(last and last["revision"] == project["revision"] and not blockers)
+    return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
+                visuals=visual_view(project),
+                conflict_resolutions=project.get("conflict_resolutions", []),
+                criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
+                interview=interview, suggestions=suggestions(project),
+                blockers=blockers, brief="\n\n".join(brief),
+                checklist="\n".join("☐ "+s for s in dict.fromkeys(checklist)) or ABSENT,
+                questions="\n".join(f"{i}. {prompt}" for i,(_,prompt) in enumerate(prompts[:5],1)))
+

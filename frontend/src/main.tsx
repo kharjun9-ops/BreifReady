@@ -1,0 +1,113 @@
+import React, {useEffect, useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import './style.css';
+import {Grill, Scope, Scratchpad} from './Discovery';
+import type {Change,Question,Suggestion} from './Discovery';
+import {EvidenceLink, Review} from './Review';
+import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './Review';
+import {Visuals} from './Visuals';
+import type {Direction} from './Visuals';
+import {VoiceInput} from './Voice';
+
+export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
+type Field = {name:string; status:string; weight:number; value:number};
+export type Draft = {interview:Question[]; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
+  blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
+  evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
+  conflict_resolutions:{title:string;source:string;revision:number}[]; sources:{id:string;text:string}[];
+  visuals:Direction};
+const example = 'I need a website for my clothing business. Customers must be able to log in. The design should be modern. Our budget is ₹50,000.';
+async function api(method:string, body?:unknown, path='/api/draft') {
+  const res = await fetch(path,{method,headers:{'Content-Type':'application/json','X-BriefReady':'workspace'},body:JSON.stringify(body)});
+  if(method==='GET' && res.status===404) return null;
+  if(!res.ok) {const err=await res.json().catch(()=>({})); throw Error(typeof err.detail==='string'?err.detail:'Could not save. Check your connection or input and retry.');}
+  return res.status===204?null:await res.json() as Draft;
+}
+function App(){
+  const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
+  const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [tab,setTab]=useState('Evidence');
+  const [provider,setProvider]=useState('');
+  const [intakeMode,setIntakeMode]=useState<'text'|'voice'>('text');
+  const [na,setNa]=useState(false);
+  const [active,setActive]=useState<Row|null>(null), [editing,setEditing]=useState(false);
+  const [field,setField]=useState('Objective'), [value,setValue]=useState(''), [confirmed,setConfirmed]=useState(true), [complete,setComplete]=useState(false);
+  async function load(){setBusy(true);try{setDraft(await api('GET'));setReady(true);setNotice('');}catch{setNotice('Could not open your workspace. Check that the API is running.');}finally{setBusy(false);}}
+  useEffect(()=>{void load();void fetch('/api/provider').then(r=>r.json()).then(p=>setProvider(p.enabled?p.host:'')).catch(()=>{})},[]);
+  async function save(method:string,body?:unknown,path='/api/draft'){
+    setBusy(true);setNotice('');
+    try{
+      setDraft(await api(method,body,path));setEditing(false);setActive(null);
+      setNotice(path.startsWith('/api/visuals')?'Visual references updated.':method==='DELETE'?'Draft deleted.':'Draft saved.');
+      return true;
+    }
+    catch(e){setNotice((e as Error).message);return false;}finally{setBusy(false)}
+  }
+  const change:Change = async (kind,key,text='',choices=[],complete=false,input_mode='text')=>{
+    await save('POST',{kind,key,text,choices,complete,input_mode,revision:draft?.revision},'/api/scope');
+  };
+  const review:ReviewAction = async (kind,key='',text='',reviewed=false)=>{
+    await save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
+  };
+  function openVisuals(){
+    setActive(null);setEditing(false);setTab('Visuals');
+  }
+  function editor(row?:Row,name?:string){
+    if(row?.visual){openVisuals();return;}
+    setNa(false);setActive(row??null);setField(row?.field??name??'Objective');setValue(row?.quote??'');
+    setConfirmed(row?row.status==='Confirmed':true);setComplete(false);setEditing(true);
+    window.setTimeout(()=>document.getElementById('decision')?.focus(),0);
+  }
+  async function copy(value:string){try{await navigator.clipboard.writeText(value);setNotice('Copied to clipboard.')}catch{setNotice('Clipboard unavailable. Select the output text and copy it manually.')}}
+  const check=active&&draft?.evidence[active.id];
+  const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
+  const chars=Array.from(draft?.original??'');
+  const handoff = draft?.approval.current && draft.approval.latest ? draft.approval.latest : draft;
+  return <><header><div className="brand"><b aria-hidden="true">B</b> BriefReady</div><span>Team TechChase</span></header><main>
+    <div role="status" className="notice">{notice}</div>
+    {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
+    <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
+    <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
+    <div className="row"><label htmlFor="original">Project request</label><button type="button" className="link" disabled={!!input} onClick={()=>{setInput(example);setIntakeMode('text')}}>Use an example</button></div>
+    <textarea id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
+    <VoiceInput id="request-transcript" disabled={busy} onUse={transcript=>{
+      setInput(current=>[current.trim(),transcript].filter(Boolean).join('\n').slice(0,12000));
+      setIntakeMode('voice');document.getElementById('original')?.focus();
+    }}/>
+    <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
+    <><div className="row title"><div><small>Discovery workspace</small><h1>Project brief</h1></div><div><strong>{draft.score===null?"Unscored":draft.score+"%"}</strong><small> completeness</small></div></div>
+    <nav aria-label="Workspace views">{['Evidence','Grill Me','Visuals','Readiness','Review','Handoff'].map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setEditing(false);setActive(null)}}>{t}</button>)}</nav>
+    <div className="workspace"><aside><h2>Original request</h2><blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>
+    <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>{draft.blockers.length>0&&<p className="block"><b>Needs clarification</b><br/>{draft.blockers.join(', ')}</p>}
+    <div>{provider && <button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}</div>
+    <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE')}}}>Delete draft</button><Scope draft={draft} busy={busy} change={change} edit={editor}/><Scratchpad/></aside>
+    <article>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
+    <h2>Review decision</h2>{check&&<EvidenceLink check={check}/>}
+    <label htmlFor="category">Field</label><select id="category" value={field} onChange={e=>{setField(e.target.value);setNa(false)}}>{[...draft.fields.map(f=>f.name),'Other'].map(x=><option key={x}>{x}</option>)}</select>
+    <label htmlFor="decision">{na?"Why does this field not apply?":"Decision or correction"}</label><textarea id="decision" required value={value} maxLength={12000} onChange={e=>setValue(e.target.value)} rows={4}/>
+    {!active && field!=="Other" && !draft.rows.some(r=>r.field===field) && !(field==="Acceptance criteria" && draft.criteria.length>0) &&
+      <label><input type="checkbox" checked={na} onChange={e=>setNa(e.target.checked)}/> Field does not apply</label>}
+    <label><input type="checkbox" disabled={na} checked={confirmed && !na} onChange={e=>setConfirmed(e.target.checked)}/> Confirm this wording</label>
+    <label><input type="checkbox" checked={confirmed&&complete} disabled={!confirmed || na} onChange={e=>setComplete(e.target.checked)}/> This field is fully specified</label>
+    <div className="actions"><button disabled={busy||!value.trim()} className="primary">Save decision</button>
+    {active&&active.status!=='Excluded'&&<button type="button" disabled={busy} onClick={()=>void change('priority',active.id,"Won't have")}>Exclude from scope</button>}
+    <button type="button" onClick={()=>{setEditing(false);setActive(null)}}>Cancel</button></div></form>:
+    tab==='Review'?<Review draft={draft} busy={busy} review={review} edit={editor}
+      grill={()=>setTab('Grill Me')}/>:
+    tab==='Visuals'?<Visuals draft={draft} busy={busy}
+      save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
+      remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
+    tab==='Grill Me'?<Grill draft={draft} busy={busy} change={change} visuals={openVisuals}/>:tab==='Evidence'?<><div className="row"><h2>Requirement review</h2><button onClick={()=>editor()}>Add decision</button></div>
+    {['Confirmed','Unclear','Missing'].map(status=><section key={status}><h3>{status}</h3>{status==='Missing'?draft.fields.filter(f=>f.status==='Missing').map(f=><button className="item" key={f.name} onClick={()=>editor(undefined,f.name)}>{f.name}<small> Add decision →</small></button>):
+    draft.rows.filter(r=>r.status===status).map(r=><button className="item" key={r.id} onClick={()=>editor(r)}><b>{r.field}</b><span>{r.quote}</span><small>{draft.evidence[r.id]?.source} · Review →</small></button>)}
+    {(status==='Missing'?!draft.fields.some(f=>f.status==='Missing'):!draft.rows.some(r=>r.status===status))&&<small>No items</small>}</section>)}</>:
+    tab==='Readiness'?<><h2>Completeness breakdown</h2><p>Evidence earns partial credit. Review and mark a field fully specified for full credit.</p>{draft.fields.map(f=><div className="line" key={f.name}><span>{f.name}<small>{f.status}</small></span><b>{f.status==="Not applicable"?"Excluded from score":(f.weight*f.value)+" / "+f.weight}</b></div>)}</>:
+    <><h2>{draft.approval.current?'Approved handoff':'Draft handoff'}</h2>
+    <p>Revision {draft.revision}{draft.blockers.length?' · Blocking decisions remain':''}</p>
+    <div className="actions"><button onClick={()=>setTab('Evidence')}>Edit decisions</button><button onClick={()=>setTab('Review')}>Open scope review</button></div>
+    {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
+      draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'))}>Copy</button></div>
+    <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}</article></div></>}
+  </main></>
+}
+createRoot(document.getElementById('root')!).render(<App/>);
+

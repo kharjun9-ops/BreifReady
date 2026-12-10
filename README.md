@@ -1,2 +1,26 @@
 # BreifReady
 AI-powered project discovery and requirement validation platform developed by Team TechChase.
+
+## Run the discovery workspace
+
+From the repository root, install the backend with `python -m pip install -r backend/requirements.txt` and run `python -m uvicorn backend.main:app --reload`. In a second terminal, enter `frontend`, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. The browser sends API requests through Vite to port 8000.
+
+Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfamiliar requirements or group clauses too broadly. Review source wording and correct decisions before handing off a draft. Field completion requires explicit review. Changes to confirmed decisions update both the brief and checklist. The browser session cookie grants access to one draft. SQLite stores drafts under `.local/`; override the path with `BRIEFREADY_DB`. Delete a draft from the source panel. Clearing the cookie prevents resuming it.
+
+## Verification and disclosures
+
+Open **Grill Me** after analysing a request. The local question selector uses unresolved fields, individual unclear records, and payment dependencies. Answers become source records. A deferred question remains available for later review and copying. The **Live scope** panel supports adding, editing, removing, prioritising, and explicitly accepting or rejecting suggested items. Choosing **Won't have** excludes the item from the checklist. The scratchpad saves independently and stays out of the interview, score, and handoff.
+
+Open **Review** to inspect evidence, resolve scope conflicts, agree on payment dependencies, and confirm observable acceptance criteria for each feature. Evidence uses zero-based Unicode code point offsets with an exclusive end. The server checks the exact quote against its stored source and flags common contextual cues in the original request. The rules cover common wording and still need human review for unfamiliar phrasing or project types.
+
+Resolve blockers, preview the handoff, and approve the displayed revision. The server saves a timestamped snapshot of the reviewed scope and handoff. Scope and criterion edits require a new approval. The previous snapshot stays available in Review, and draft copy actions identify unresolved blockers.
+
+Open **Visuals** from the workspace or a design question in **Grill Me**. Choose any of the six original reference thumbnails created for Team TechChase with Codex assistance, add screenshots or links, and describe the specific details to carry forward. Save inspiration before deciding, or confirm the selected details to add them to Design and the handoff. The brief records reference provenance. URLs stay as links and BriefReady does not request their contents.
+
+Reference uploads support still PNG, JPEG, and WebP images up to 4 MB. BriefReady stores a normalized image in private draft storage. Removing a selected image reopens its approved visual direction. Deleting a draft deletes its stored images. Avoid uploading confidential or third-party material without permission.
+
+Open **Voice input** on the request or an interview question. Hold the mouse button to talk, or press once to start and again to stop. Review and correct the transcript before inserting it into the text field. **Read question aloud** uses the browser’s speech synthesis. Voice depends on browser support, permissions, and the browser’s speech service, which may process audio or question text remotely. BriefReady stores submitted text and does not receive raw recordings. Use HTTPS or loopback and continue by typing if voice is unavailable.
+
+Run `python -m pip install -r backend/requirements-dev.txt` and `python -m pytest backend` from the root. From `frontend`, run `npm run build` and `npx playwright test`. Browser tests start their own local servers and use Microsoft Edge by default; set `BROWSER_CHANNEL=chrome` for installed Chrome.
+
+The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill) for typography, shared edges, restrained interaction, and a real product workspace. Codex assisted implementation. Analysis is local by default. To enable optional AI review, set the backend environment variables in `.env.example` to an approved HTTPS chat-completions endpoint, model, and optional key. The user explicitly authorizes sending the original request to the displayed host. Additional verified quotations enter review as unclear. A provider failure leaves the local draft available.

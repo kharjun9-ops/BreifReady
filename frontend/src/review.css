@@ -1,0 +1,15 @@
+.review-workspace h3{font-size:1.12rem}
+.review-workspace h4{margin:0;overflow-wrap:anywhere}
+.review-workspace .review-item{margin-top:14px;padding:14px 0 3px;border-top:1px solid #d4dcd2}
+.review-state{display:inline-block;border:1px solid #bdc7bd;border-radius:5px;color:#465f51;padding:3px 7px;font-size:.78rem;font-weight:650}
+.review-state.critical{color:#68400d;border-color:#b89b63;background:#f6eed9}
+.review-state.resolved,.approval-status{color:#214e36;background:#e7f0e6}
+.review-source{background:#f8f9f3}
+.review-group p,.review-group pre{overflow-wrap:anywhere}
+.review-history,.final-review details{margin-top:14px;border-top:1px solid #cbd7cb}
+.final-review{padding-bottom:6px}
+.final-review .block ul{margin:.4rem 0 0;padding-left:1.2rem}
+.approval-status{border-left:3px solid #508260;padding:12px}
+.evidence-link{border-left:3px solid #8ba894;padding-left:12px;margin:18px 0;overflow-wrap:anywhere}
+.evidence-link blockquote{border:none;padding:0;margin:8px 0;font-size:1rem}
+

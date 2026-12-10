@@ -1,0 +1,104 @@
+from io import BytesIO
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image, PngImagePlugin
+
+from backend import main
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB", tmp_path / "visuals.sqlite")
+    with TestClient(main.app, headers={"X-BriefReady": "workspace"}) as api:
+        yield api
+
+
+def start(client, original="Build a modern website quickly.", **data):
+    return client.post("/api/draft", json=dict(original=original, **data)).json()
+
+
+def save(client, state, expected=200, **direction):
+    outcome = client.post("/api/visuals", json=dict(revision=state["revision"], **direction))
+    assert outcome.status_code == expected, outcome.text
+    return outcome.json()
+
+
+def png():
+    image = Image.new("RGB", (200, 120), "#1b3929")
+    info = PngImagePlugin.PngInfo()
+    info.add_text("private-message", "strip this metadata")
+    data = BytesIO()
+    image.save(data, format="PNG", pnginfo=info)
+    return data.getvalue()
+
+
+def test_confirm_only_explicit_design_attributes(client):
+    state = start(client)
+    unclear = next(row for row in state["rows"] if row["field"] == "Design")
+    state = save(client, state, assets=["minimalist", "luxury"])
+    assert not state["visuals"]["approved"]
+    assert "Minimalist" not in state["brief"]
+    assert "Luxur" not in state["checklist"]
+    save(client, state, expected=422, assets=["minimalist"], confirm=True)
+    state = save(client, state, assets=["minimalist", "luxury"], palette="navy", layout="grid",
+                 attributes={"Spacing": "Wide margins and generous space between sections"},
+                 replaces=[unclear["id"]], confirm=True)
+    assert state["visuals"]["approved"]
+    assert "Spacing: Wide margins" in state["brief"] and "Navy and white" in state["brief"]
+    assert "Minimalist (Original reference artwork created for Team TechChase)" in state["brief"]
+    assert "luxury" not in state["checklist"].lower()
+    row = next(row for row in state["rows"] if row.get("visual"))
+    assert state["evidence"][row["id"]]["state"] == "linked"
+    assert state["evidence"][row["id"]]["source"] == "Approved visual attributes"
+    assert not any(q["field"] == "Design" for q in state["interview"])
+    assert state["original"] == "Build a modern website quickly."
+    save(client, state, expected=422, links=[dict(url="javascript:alert(1)")])
+    save(client, state, expected=422, links=[dict(url="https://example.com@external.example/")])
+    state = save(client, state, assets=["minimalist"])
+    assert not state["visuals"]["approved"]
+    assert "Wide margins" not in state["brief"]
+    assert any(r["id"] == unclear["id"] for r in state["rows"])
+
+
+def test_upload_is_normalized_private_and_revocable(client):
+    state = start(client)
+    route = "/api/visuals/uploads"
+    assert client.post(route, content=b"<svg></svg>").status_code == 422
+    assert client.post(route, content=b"x" * (main.visuals.MAX_UPLOAD + 1)).status_code == 413
+    response = client.post(route, params={"filename": "../Screenshot.png"}, content=png())
+    assert response.status_code == 201, response.text
+    upload = response.json()
+    assert upload["label"] == "Screenshot.png"
+    file_url = route + "/" + upload["id"]
+    rendered = client.get(file_url)
+    assert rendered.headers["content-type"] == "image/png"
+    with Image.open(BytesIO(rendered.content)) as normalized:
+        assert normalized.size == (200, 120) and "private-message" not in normalized.info
+    with TestClient(main.app, headers={"X-BriefReady": "workspace"}) as other:
+        foreign = start(other)
+        assert other.get(file_url).status_code == 404
+        assert other.get(route).json() == []
+        save(other, foreign, expected=422, uploads=[upload["id"]], palette="navy", confirm=True)
+    state = save(client, state, uploads=[upload["id"]], palette="navy", confirm=True)
+    assert "Screenshot.png (Client upload)" in state["brief"]
+    removed = client.delete(file_url, params={"revision": state["revision"]})
+    assert removed.status_code == 200, removed.text
+    assert not removed.json()["visuals"]["approved"]
+    assert "Screenshot.png" not in removed.json()["brief"]
+    assert client.get(file_url).status_code == 404
+    assert client.post(route, content=png()).status_code == 201
+    assert client.delete("/api/draft").status_code == 204
+    with main.connection() as db:
+        assert db.execute("SELECT COUNT(*) FROM reference_uploads").fetchone()[0] == 0
+
+
+def test_reviewed_speech_stays_in_normal_evidence_pipeline(client):
+    state = start(client, original="Create a website. Require customer login.", input_mode="voice")
+    assert {item["source"] for item in state["evidence"].values()} == {"Reviewed request transcript"}
+    q = state["interview"][0]
+    outcome = client.post("/api/scope", json=dict(revision=state["revision"], kind="answer", key=q["id"],
+                                                  text="Clients can book an appointment.", input_mode="voice"))
+    assert outcome.status_code == 200, outcome.text
+    assert any(e["source"] == "Reviewed answer transcript" for e in outcome.json()["evidence"].values())
+
