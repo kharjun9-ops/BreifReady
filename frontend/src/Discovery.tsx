@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {Draft, Row} from './main';
 import './discovery.css';
+import {fieldLabel} from './Progress';
 import {SpeakQuestion,VoiceInput} from './Voice';
 
 export type Question = {id:string; field:string; prompt:string; mode:string; options:string[]; target:string|null; deferred:string|null};
@@ -17,21 +18,21 @@ function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:
     setChoices(selected=>q.mode==='multi'?(selected.includes(option)?selected.filter(s=>s!==option):[...selected,option]):[option]);
   }
   return <form className="answer" onSubmit={e=>{e.preventDefault();void change('answer',q.id,text,choices,complete,text.trim()?inputMode:'text')}}>
-    <small>{q.field}</small><h2 ref={title} tabIndex={-1}>{q.prompt}</h2>
+    <small>{fieldLabel(q.field)}</small><h2 ref={title} tabIndex={-1}>{q.prompt}</h2>
     <SpeakQuestion text={q.prompt}/>
     {row && <blockquote>{row.quote}</blockquote>}
-    {q.field==='Design'&&<button type="button" onClick={visuals}>Explore visual references</button>}
+    {q.field==='Design'&&<button type="button" onClick={visuals}>Choose your design</button>}
     <fieldset disabled={busy}><legend>{q.options.length?'Choose an answer':'Your answer'}</legend>
     {q.options.map(option=><label className="option" key={option}><input type={q.mode==='multi'?'checkbox':'radio'} name="choice" checked={choices.includes(option)} onChange={()=>pick(option)}/>{option}</label>)}
-    <label htmlFor="interview-answer">{q.options.length?'Custom wording or additional detail':'Decision for the brief'}</label>
+    <label htmlFor="interview-answer">{q.options.length?'Add details or write your own answer':'What should the brief say?'}</label>
     <textarea id="interview-answer" rows={3} maxLength={12000} value={text} onChange={e=>setText(e.target.value)}/>
     <VoiceInput id="answer-transcript" onUse={transcript=>{
       setText(previous=>[previous.trim(),transcript].filter(Boolean).join('\n').slice(0,12000));
       setInputMode('voice');document.getElementById('interview-answer')?.focus();
     }}/>
-    {q.id.startsWith('field-')&&<label><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> This field is fully specified</label>}
+    {q.id.startsWith('field-')&&<label><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> I’ve added all the details for this topic</label>}
     <button className="primary" disabled={!choices.length&&!text.trim()}>Confirm answer →</button>
-    {canFinish&&<button type="button" onClick={()=>void change('finish-field',q.id)}>Existing scope is complete</button>}
+    {canFinish&&<button type="button" onClick={()=>void change('finish-field',q.id)}>Nothing else to add</button>}
     <div className="later">{['Not sure','Decide later','Skip'].map(reason=><button type="button" key={reason} className="link" onClick={()=>void change('defer',q.id,reason)}>{reason}</button>)}</div>
     </fieldset></form>
 }
@@ -39,28 +40,26 @@ function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:
 export function Grill({draft,busy,change,visuals}:Props&{visuals:()=>void}){
   const pending=draft.interview.filter(q=>!q.deferred), deferred=draft.interview.filter(q=>q.deferred);
   const next=pending[0];
-  return <><div className="grill-head"><h2>Grill Me</h2><small>{pending.length} pending · {deferred.length} deferred</small></div>
+  return <><div className="grill-head"><h2>Let’s clarify your idea</h2><small>{pending.length} to answer · {deferred.length} saved for later</small></div>
     {next?<Answer key={next.id} q={next} row={draft.rows.find(r=>r.id===next.target)} busy={busy} change={change} visuals={visuals}
       canFinish={next.id.startsWith('field-') && draft.rows.some(r=>r.field===next.field && r.status==='Confirmed')}/>:
-    <p>{deferred.length?'You’ve reached the deferred questions. Revisit one when you’re ready.':'No open interview questions. Review your scope and handoff.'}</p>}
-    {!!deferred.length&&<section><h3>Deferred questions</h3>{deferred.map(q=><div className="deferred" key={q.id}><span>{q.prompt}<small>{q.deferred}</small></span><button disabled={busy} onClick={()=>void change('revisit',q.id)}>Revisit</button></div>)}</section>}</>
+    <p>{deferred.length?'You can come back to these questions whenever you’re ready.':'You’ve answered the open questions. Choose Design to show how your project should look.'}</p>}
+    {!!deferred.length&&<section><h3>Questions for later</h3>{deferred.map(q=><div className="deferred" key={q.id}><span>{q.prompt}<small>{q.deferred}</small></span><button disabled={busy} onClick={()=>void change('revisit',q.id)}>Revisit</button></div>)}</section>}</>
 }
 
 export function Scope({draft,busy,change,edit}:{edit:(r?:Row, field?:string)=>void}&Props){
-  return <section className="scope"><div className="row"><h2>Live scope</h2><button disabled={busy} onClick={()=>edit()}>Add item</button></div>
+  return <section className="scope"><div className="row"><h2>Your project features</h2><button disabled={busy} onClick={()=>edit()}>Add item</button></div>
     {['Confirmed','Unclear','Missing','Suggested','Excluded'].map(status=>{
       const rows=draft.rows.filter(r=>r.status===status);
       const missing=draft.fields.filter(f=>f.status==='Missing');
       const count=status==='Suggested'?draft.suggestions.length:status==='Missing'?missing.length:rows.length;
       return <details key={status}><summary>{status}<span>{count}</span></summary>
-        {status==='Missing'?missing.map(f=><button className="item" key={f.name} onClick={()=>edit(undefined,f.name)}>{f.name} →</button>):
+        {status==='Missing'?missing.map(f=><button className="item" key={f.name} onClick={()=>edit(undefined,f.name)}>{fieldLabel(f.name)} →</button>):
         status==='Suggested'?draft.suggestions.map(s=><div className="scope-item" key={s.id}><p>{s.text}</p><div className="actions">
         <button disabled={busy} onClick={()=>void change('accept',s.id)}>Accept suggestion</button><button disabled={busy} onClick={()=>void change('reject',s.id)}>Reject</button></div></div>):
-        rows.map(r=><div className="scope-item" key={r.id}><small>{r.field}</small><p>{r.quote}</p>
-        {r.visual?<button disabled={busy} onClick={()=>edit(r)}>Edit visual direction</button>:<>
-        <label>Priority<select disabled={busy} value={r.priority??''} onChange={e=>void change('priority',r.id,e.target.value)}>
-        <option value="" disabled>Choose priority</option>{['Must have','Should have','Could have',"Won't have"].map(p=><option key={p}>{p}</option>)}</select></label>
-        <div className="actions"><button disabled={busy} onClick={()=>edit(r)}>Edit</button><button disabled={busy} onClick={()=>{if(window.confirm('Remove this item from the project scope?'))void change('remove',r.id)}}>Remove</button></div></>}</div>)}
+        rows.map(r=><div className="scope-item" key={r.id}><small>{fieldLabel(r.field)}</small><p>{r.quote}</p>
+        {r.visual?<button disabled={busy} onClick={()=>edit(r)}>Edit design details</button>:
+        <div className="actions"><button disabled={busy} onClick={()=>edit(r)}>Edit</button><button disabled={busy} onClick={()=>{if(window.confirm('Remove this item from the project scope?'))void change('remove',r.id)}}>Remove</button></div>}</div>)}
         {!count&&<p>No items</p>}</details>
     })}</section>
 }

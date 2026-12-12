@@ -15,21 +15,23 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await expect(page.getByText('Source matched',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
 
-  await page.getByRole('button',{name:'Grill Me',exact:true}).click();
+  await page.getByRole('button',{name:'Clarify your idea'}).click();
+  await expect(page.getByRole('heading',{name:'Let’s clarify your idea'})).toBeVisible();
   for(const field of ['features','deliverables','objective']){
     await expect(page.getByRole('heading',{name:'What else, if anything, should be recorded for '+field+'?'})).toBeVisible();
-    await page.getByRole('button',{name:'Existing scope is complete'}).click();
+    await page.getByRole('button',{name:'Nothing else to add'}).click();
   }
   await page.getByRole('button',{name:'Decide later'}).click();
-  await expect(page.getByRole('heading',{name:'Deferred questions'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Questions for later'})).toBeVisible();
 
-  await page.getByRole('button',{name:'Visuals',exact:true}).click();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
   await page.getByLabel('Minimalist',{exact:true}).check();
   await page.getByLabel('Palette',{exact:true}).selectOption('linen');
   await page.getByLabel('Spacing detail').fill('Use generous spacing between sections');
   await page.getByLabel('The design should be modern.',{exact:true}).check();
   await page.getByRole('button',{name:'Confirm design details'}).click();
   await expect(page.getByText('Design approved',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Design',exact:true})).toHaveAccessibleDescription('Complete');
 
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
   await page.getByLabel('Hourly rate',{exact:true}).fill('500');
@@ -44,17 +46,18 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await page.getByRole('button',{name:'Save assumptions and recalculate'}).click();
   await expect(page.locator('.estimate-metrics')).toContainText(/22,000.*32,000/);
 
-  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await page.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(page.getByRole('button',{name:/Approve revision/})).toBeDisabled();
-  await page.getByRole('button',{name:'Confirm criterion'}).click();
+  await page.getByRole('button',{name:'Confirm expected result'}).click();
   await expect(page.getByText('Reviewed',{exact:true})).toBeVisible();
-  await page.getByLabel(/I reviewed the scope/).check();
+  await page.getByLabel(/I reviewed the requirements/).check();
   await page.getByRole('button',{name:/Approve revision/}).click();
   await expect(page.getByText(/Revision \d+ approved on/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveAccessibleDescription('Complete');
 
   await page.reload();
-  await page.getByRole('button',{name:'Handoff',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Approved handoff'})).toBeVisible();
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Approved brief'})).toBeVisible();
   await context.grantPermissions(['clipboard-read','clipboard-write']);
   for(const [i,expected] of [/22,000 - 32,000 INR/,/Require customer login/,/^1\./].entries()){
     await page.getByRole('button',{name:'Copy',exact:true}).nth(i).click();
@@ -63,6 +66,7 @@ test('a judge can take one request from evidence through approved PDF', async ({
   const ready=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download PDF'}).click();
   const pdf=await ready;
+  await expect(page.getByRole('button',{name:'Export',exact:true})).toHaveAccessibleDescription('Complete');
   expect(pdf.suggestedFilename()).toMatch(/^BriefReady-approved-r\d+\.pdf$/);
   const path=info.outputPath('judge-approved.pdf');
   await pdf.saveAs(path);

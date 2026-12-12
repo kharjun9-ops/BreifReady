@@ -3,6 +3,7 @@ import type {Draft, Row} from './main';
 import {EstimateSummary} from './Estimate';
 import type {Estimate} from './Estimate';
 import './review.css';
+import {blockerLabel,fieldLabel} from './Progress';
 
 export type EvidenceCheck = {state:'linked'|'review'|'invalid'; source:string; context:string|null; message:string};
 export type Finding = {id:string; category:string; title:string; message:string; critical:boolean; rows:string[];
@@ -33,7 +34,7 @@ function DecisionForm({label, initial, button, busy, save}:{
 
 function FindingRow({finding,draft,busy,review,edit,grill}:Props&{finding:Finding}){
   return <section className="review-item">
-    <div className="row"><h4>{finding.title}</h4>
+    <div className="row"><h4>{blockerLabel(finding.title)}</h4>
       <span className={'review-state '+(finding.resolved?'resolved':finding.critical?'critical':'')}>
         {finding.resolved?'Resolved':finding.critical?'Blocks approval':'Open decision'}
       </span></div>
@@ -41,10 +42,10 @@ function FindingRow({finding,draft,busy,review,edit,grill}:Props&{finding:Findin
     {finding.rows.map(id=>{
       const row=draft.rows.find(r=>r.id===id);
       return row&&<button key={id} disabled={busy} className="item review-source" onClick={()=>edit(row)}>
-        <span>{row.quote}</span><small>{row.field} · Review decision →</small>
+        <span>{row.quote}</span><small>{fieldLabel(row.field)} · Review decision →</small>
       </button>
     })}
-    {finding.id==='payment-methods'&&<button onClick={grill}>Open Grill Me</button>}
+    {finding.id==='payment-methods'&&<button onClick={grill}>Answer payment questions</button>}
     {finding.decision&&<DecisionForm key={finding.resolved?.source??finding.decision.join(',')}
       label="Agreed decision" initial={finding.resolved?.text??''}
       button={finding.resolved?'Update decision':'Save decision'} busy={busy}
@@ -58,14 +59,14 @@ export function Review(props:Props){
   const acknowledged=acknowledgedRevision===draft.revision;
   const {latest,current,eligible}=draft.approval;
   return <div className="review-workspace">
-    <h2>Scope review</h2>
-    <p>Check the source wording, resolve conflicts and dependencies, and agree on how each feature will be accepted.</p>
+    <h2>Check your requirements</h2>
+    <p>Check the details against your request. Resolve any disagreements and confirm how each feature should work before you approve the brief.</p>
     {['Evidence','Conflict','Dependency'].map(category=>{
       const findings=draft.validation.filter(f=>f.category===category);
       return <section key={category} className="review-group">
-        <h3>{category==='Conflict'?'Conflicts':category==='Dependency'?'Dependencies':'Evidence checks'}</h3>
-        {category==='Evidence'&&<p>{Object.values(draft.evidence).filter(e=>e.state==='linked').length} source matches. Open an item to read its evidence.</p>}
-        {findings.length?findings.map(f=><FindingRow key={f.id} finding={f} {...props}/>):<small>No open findings.</small>}
+        <h3>{category==='Conflict'?'Details that disagree':category==='Dependency'?'Decisions your features depend on':'Where the details came from'}</h3>
+        {category==='Evidence'&&<p>Details matched to the original wording · {Object.values(draft.evidence).filter(e=>e.state==='linked').length}</p>}
+        {findings.length?findings.map(f=><FindingRow key={f.id} finding={f} {...props}/>):<small>Nothing to resolve here.</small>}
         {category==='Conflict'&&draft.conflict_resolutions.length>0&&
           <details className="review-history"><summary>Resolution history</summary>
             {draft.conflict_resolutions.map((item,i)=><p key={i}><b>{item.title}</b><br/>
@@ -75,12 +76,12 @@ export function Review(props:Props){
       </section>
     })}
     <section className="review-group">
-      <h3>Acceptance criteria</h3>
-      <p>Review the expected behaviour for each confirmed feature. These criteria describe what to verify after the work is built.</p>
+      <h3>How we’ll know it’s complete</h3>
+      <p>Check or edit the result you expect for each feature. Your developer can test it after the work is built.</p>
       {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row}>
         <div className="row"><h4>{c.requirement}</h4><span className={'review-state '+(c.state==='Reviewed'?'resolved':'critical')}>{c.state}</span></div>
-        <DecisionForm key={c.state+':'+c.text} label="Observable result" initial={c.text}
-          button={c.state==='Reviewed'?'Update reviewed criterion':'Confirm criterion'}
+        <DecisionForm key={c.state+':'+c.text} label="Expected result" initial={c.text}
+          button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
           busy={busy} save={text=>review('criterion',c.row,text)}/>
       </section>):<small>Confirmed features will appear here.</small>}
     </section>
@@ -91,14 +92,14 @@ export function Review(props:Props){
         <EstimateSummary estimate={current&&latest?.estimate?latest.estimate:draft.estimate}/>}
       {current&&latest?<p className="approval-status">Revision {latest.revision} approved on <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time>.</p>:
       <>
-        {!eligible&&<div className="block"><b>Resolve these items before approval</b><ul>{draft.blockers.map(b=><li key={b}>{b}</li>)}</ul></div>}
-        {eligible&&<p>Review revision {draft.revision}. Any open decisions are listed in the handoff.</p>}
+        {!eligible&&<div className="block"><b>Resolve these items before approval</b><ul>{draft.blockers.map(b=><li key={b}>{blockerLabel(b)}</li>)}</ul></div>}
+        {eligible&&<p>Review revision {draft.revision}. You can see any open questions in Export.</p>}
         <details><summary>Preview this revision</summary><pre>{draft.brief}</pre><h4>Deliverables checklist</h4>
           <pre>{draft.checklist}</pre>{draft.questions&&<><h4>Open questions</h4><pre>{draft.questions}</pre></>}
         </details>
         <label><input type="checkbox" checked={acknowledged} disabled={!eligible||busy}
           onChange={e=>setAcknowledgedRevision(e.target.checked?draft.revision:null)}/>
-          {' '}I reviewed the scope, evidence, criteria, and open decisions for revision {draft.revision}.</label>
+          {' '}I reviewed the requirements, original wording, expected results and open questions for revision {draft.revision}.</label>
         <button className="primary" disabled={!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve revision {draft.revision}</button>
       </>}
       {latest&&!current&&<details className="review-history"><summary>Previous approval · revision {latest.revision}</summary>

@@ -75,7 +75,7 @@ This core path must work even if advanced modules are unfinished or unavailable.
 
 - Live sidebar showing readiness, confirmed scope, unclear/missing decisions, optional suggested additions and excluded items. Use text/icons as well as colour.
 - Add/edit/remove requirements; explicitly confirm suggestions; update questions, blockers, score and estimates consistently.
-- MoSCoW priorities: Must have, Should have, Could have, Won't have (excluded this scope). User controls priorities. Do not automatically remove must-haves to fit a budget.
+- Set MoSCoW priorities in Estimate for features and deliverables only. Must have, Should have and Could have stay in the estimate. Won't have excludes the item. The sidebar keeps editing and removal controls. Do not automatically remove must-haves to fit a budget.
 - Small independent scratchpad with autosave; notes never silently affect scope. Optional explicit conversion of a note to a proposed requirement. No separate large note workspace.
 - Save/resume drafts and handle service failures without losing answers. Basic approval snapshots are in scope; advanced ongoing version comparison/scope creep firewall is deferred.
 
@@ -414,3 +414,4 @@ Keep this document updated only for confirmed scope decisions or verified progre
 - Milestone 6 added same-origin request checks, session expiry, bounded requests, clearer stale-revision recovery, and keyboard navigation. The judging walkthrough exercises the same built UI and API as the single-server local demo.
 - The approved synthetic demo produces the one-page summary and detailed appendix with scope, reviewed criteria, estimate, and approved visual reference. See [the judging guide](docs/JUDGING.md) for setup, verification evidence, disclosures, and limits.
 - The demo opens a project overview with a cursor-responsive grid and scroll-linked examples. Its entry link uses a pixel transition to open the existing workspace at `/workspace`, with direct navigation for reduced motion.
+- The workspace now uses Describe → Review → Clarify → Design → Estimate → Approve → Export. Users can revisit their original wording, expand Project completeness, and move directly to any step after analysis. The Approve step still requires explicit approval. Export marks a brief copied or downloaded during the current session for the displayed revision and approval state.

@@ -194,11 +194,11 @@ def edit(body: Edit, request: Request):
         if body.not_applicable and (body.field == "Other" or any(r["field"] == body.field for r in project["rows"])):
             raise HTTPException(422, "A field with recorded evidence must be reviewed individually.")
         if body.not_applicable and body.field == "Acceptance criteria" and before["criteria"]:
-            raise HTTPException(422, "Confirmed features require reviewed acceptance criteria.")
+            raise HTTPException(422, "Check the expected result for each confirmed feature in the Approve step.")
         if body.row_id and not old:
             raise HTTPException(404, "Unknown requirement")
         if rid == visuals.VISUAL_ROW or (old and visuals.superseded(project, old)):
-            raise HTTPException(422, "Manage this design decision in Visuals.")
+            raise HTTPException(422, "Open Design to change this detail.")
         source = add_source(project, "User decision", body.text)
         project["rows"] = [r for r in project["rows"] if r["id"] != rid]
         if body.not_applicable:
@@ -252,7 +252,7 @@ def change_scope(body: ScopeAction, request: Request):
         original_count = len(project["sources"])
         row = next((r for r in project["rows"] if r["id"]==body.key), None)
         if row and (row["id"] == visuals.VISUAL_ROW or visuals.superseded(project, row)):
-            raise HTTPException(422, "Manage this design decision in Visuals.")
+            raise HTTPException(422, "Open Design to change this detail.")
         try:
             apply_action(project, body, before)
         except ValueError as e:
@@ -277,7 +277,7 @@ def review_scope(body: ReviewAction, request: Request):
         state = report(project)
         if body.kind == "approve":
             if not body.reviewed or not state["approval"]["eligible"]:
-                raise HTTPException(422, "Review the handoff and resolve all blocking decisions before approval.")
+                raise HTTPException(422, "Check the brief and resolve the required decisions before you approve it.")
             if state["approval"]["current"]:
                 return state
             snapshot = {key: state[key] for key in (

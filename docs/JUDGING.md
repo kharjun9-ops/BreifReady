@@ -25,12 +25,12 @@ Use this synthetic request in a fresh browser profile:
 
 | Show | What to demonstrate |
 |---|---|
-| **1. Evidence** | Select **Analyse request**. Open **Require customer login** to highlight the original quote. Point out the unclear design wording and the missing decisions. Close the editor. The completeness score has a documented weighting. |
-| **2. Grill Me** | Select **Existing scope is complete** for Features, Deliverables, and Objective. Use **Decide later** on the next question and show the deferred queue. The text path is sufficient. **Read question aloud** and **Voice input** are optional. |
-| **3. Visuals** | Select **Minimalist** as inspiration. Set **Linen and forest**, enter “Use generous spacing between sections” in **Spacing detail**, and select “The design should be modern” under the decisions this answers. Confirm design details. The agreed attributes enter Design and the thumbnail remains a reference. |
+| **1. Describe → Review** | Select **Analyse request** and check **What we understood**. Open **Require customer login** to highlight the original quote. Point out the unclear design wording and the missing decisions. Close the editor. Expand **Project completeness** to see the weights. |
+| **2. Clarify** | Select **Nothing else to add** for Features, Deliverables, and Objective. Use **Decide later** on the next question and show the deferred queue. The text path is sufficient. **Read question aloud** and **Voice input** are optional. |
+| **3. Design** | Select **Minimalist** as inspiration. Set **Linen and forest**, enter “Use generous spacing between sections” in **Spacing detail**, and select “The design should be modern” under the decisions this answers. Confirm design details. The agreed attributes enter Design and the thumbnail remains a reference. |
 | **4. Estimate** | Set **INR**, **500** hourly rate, **20** productive hours per week, and **2,000** external charges. Use custom effort ranges of **10–20 hours** for login and **30–40 hours** for the website. Leave setup, allowance, and waiting time at zero. Save and show **40–60 hours**, **₹22,000–₹32,000**, and **2–3 elapsed weeks**. These are fictional planning inputs. |
-| **5. Review** | Show that approval is blocked pending the login criterion. Confirm the suggested valid and invalid sign-in behaviour, preview the handoff, acknowledge the revision, and approve. Budget and schedule remain independent of the estimate. |
-| **6. Handoff** | Copy the brief, checklist, or questions. Download the approved PDF with the appendix. Point to the one-page summary, full details, estimate assumptions, approved design reference, and revision. Reload to show the saved draft and approval. |
+| **5. Approve** | Show that approval is blocked pending the login criterion. Confirm the suggested valid and invalid sign-in behaviour, preview the handoff, acknowledge the revision, and approve. Budget and schedule remain independent of the estimate. |
+| **6. Export** | Copy the brief, checklist, or questions. Download the approved PDF with the appendix. Point to the one-page summary, full details, estimate assumptions, approved design reference, and revision. Reload to show the saved draft and approval. |
 
 Optional demonstrations use separate browser profiles. Ask about an ambiguous payment request to show conditional questions and dependency blockers. Open the same draft in two tabs, save in one, and show revision recovery in the other. Change an estimate after approval to show the new draft and the preserved snapshot. A blocked draft can be copied or downloaded with its blockers identified.
 
@@ -69,6 +69,8 @@ From the repository root, install `backend/requirements-dev.txt`, run `python -m
 The browser walkthrough saves `judge-approved.pdf` in its Playwright results directory. The estimator test also saves a draft PDF. The backend checks cover expired sessions, oversized requests, owner isolation, upload validation, stale approvals, and approval racing with an edit. Accessibility scans exercise eight views, while the keyboard check covers skip navigation, the interview, and switching views at 320px. Automated checks cover a subset of accessibility requirements. [Playwright accessibility guidance](https://playwright.dev/docs/accessibility-testing)
 
 **Local verification on 10 December 2026.** All 28 backend tests and 11 Edge browser tests passed. The production build passed, and all three pages of the approved demo PDF were rendered and inspected. npm audit and pip-audit reported no known vulnerabilities for the checked dependencies.
+
+**Local verification on 12 December 2026.** The production build, 29 backend tests and 13 Edge browser tests passed with the seven-step workspace. Checks included keyboard navigation at 320px, returning to the original request, expanding the score, exporting a draft or approved PDF, and clearing approval and export markers after edits.
 
 ## Disclosures and remaining work
 

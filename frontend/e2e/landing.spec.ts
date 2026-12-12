@@ -13,10 +13,10 @@ test('cursor warp, scroll chapters, and pixel rift lead to the existing workspac
 
   const next=page.getByRole('heading',{name:'Ask the right question.'});
   await next.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-  await expect(page.locator('.chapter-preview-title')).toContainText('Grill Me');
-  const last=page.getByRole('heading',{name:'Leave with a handoff.'});
+  await expect(page.locator('.chapter-preview-title')).toContainText('Clarify');
+  const last=page.getByRole('heading',{name:'Share your brief.'});
   await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-  await expect(page.locator('.chapter-preview-title')).toContainText('Handoff');
+  await expect(page.locator('.chapter-preview-title')).toContainText('Export');
 
   const enter=page.locator('.landing-close').getByRole('link',{name:'Enter workspace'});
   await enter.click();

@@ -16,4 +16,4 @@ summary{cursor:pointer;padding:9px 0;font-weight:600}
 .later{display:flex;flex-wrap:wrap;margin-top:12px}
 .deferred{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:10px 0}
 .deferred small{display:block}
-@media(max-width:760px){.workspace:has(.answer) article{grid-row:1}nav{flex-wrap:wrap}nav button{padding:9px 10px}}
+@media(max-width:760px){.workspace:has(.answer) article{grid-row:1}.grill-head{flex-wrap:wrap;gap:0}}

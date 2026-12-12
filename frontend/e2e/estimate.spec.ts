@@ -1,12 +1,47 @@
 import {expect,test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
+test('only features and deliverables have priorities, and priority saves preserve estimate edits',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace');
+  await page.getByRole('button',{name:'Use an example'}).click();
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.locator('aside summary').filter({hasText:'Confirmed'}).click();
+  await expect(page.locator('aside select')).toHaveCount(0);
+  await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await expect(page.getByRole('combobox',{name:/^Priority for/})).toHaveCount(2);
+  const feature=page.getByRole('combobox',{name:/^Priority for Features:/});
+  const deliverable=page.getByRole('combobox',{name:/^Priority for Deliverables:/});
+  const rate=page.getByLabel('Hourly rate',{exact:true});
+  await rate.fill('500');
+  const website=page.locator('.effort-item').filter({hasText:'clothing business'});
+  await website.getByLabel('Use custom effort range').check();
+  await website.getByLabel('Minimum hours').fill('20');
+  await website.getByLabel('Maximum hours').fill('30');
+  await deliverable.selectOption('Must have');
+  await expect(deliverable).toHaveValue('Must have');
+  await feature.selectOption("Won't have");
+  await expect(page.locator('.effort-item')).toHaveCount(1);
+  await expect(rate).toHaveValue('500');
+  await expect(website.getByLabel('Minimum hours')).toHaveValue('20');
+  await page.getByRole('button',{name:'Save assumptions and recalculate'}).click();
+  await expect(page.locator('.estimate-metrics')).toContainText(/10,000.*15,000/);
+  await page.reload();
+  await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await expect(deliverable).toHaveValue('Must have');
+  await expect(feature).toHaveValue("Won't have");
+  await feature.selectOption('Should have');
+  await expect(feature).toHaveCount(0);
+  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await expect(page.locator('article section').filter({hasText:'Unclear'})).toContainText('log in');
+});
+
 test('save an estimate and download the current draft as a PDF',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Create a website. Our budget is ₹50,000.');
   await page.getByRole('button',{name:'Analyse request'}).click();
-  await page.getByRole('button',{name:'Visuals',exact:true}).click();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
   await page.getByLabel('Minimalist',{exact:true}).check();
   await page.getByLabel('Palette',{exact:true}).selectOption('linen');
   await page.getByLabel('Spacing detail').fill('Use wide margins around primary content.');
@@ -25,11 +60,13 @@ test('save an estimate and download the current draft as a PDF',async({page},tes
   await expect(estimate).toContainText(/2.*3 weeks/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.reload();
-  await page.getByRole('button',{name:'Handoff',exact:true}).click();
+  await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').first()).toContainText('22,000 - 32,000 INR');
   const received=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download PDF'}).click();
   const pdf=await received;
+  await expect(page.getByRole('button',{name:'Export',exact:true})).toHaveAccessibleDescription('Complete');
+  await expect(page.getByRole('button',{name:'Approve',exact:true})).not.toHaveAccessibleDescription('Complete');
   expect(pdf.suggestedFilename()).toMatch(/^BriefReady-draft-r\d+\.pdf$/);
   const file=testInfo.outputPath('brief-demo.pdf');
   await pdf.saveAs(file);

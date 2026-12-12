@@ -11,6 +11,8 @@ import {VoiceInput} from './Voice';
 import {DownloadBrief, Estimates} from './Estimate';
 import type {Estimate} from './Estimate';
 import {Landing} from './Landing';
+import {Progress, fieldLabel, blockerLabel} from './Progress';
+import type {Step} from './Progress';
 import {PixelRift} from './LandingEffects';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
@@ -44,7 +46,9 @@ async function api(method:string, body?:unknown, path='/api/draft') {
 }
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
-  const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [tab,setTab]=useState('Evidence');
+  const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Review');
+  const [exportedVersion,setExportedVersion]=useState<string|null>(null);
+  const version=draft ? draft.revision+'-'+draft.approval.current : null;
   const [provider,setProvider]=useState('');
   const [refresh,setRefresh]=useState(false);
   const [failure,setFailure]=useState(false);
@@ -65,12 +69,18 @@ function App(){
   useEffect(()=>{void load();void fetch('/api/provider').then(r=>r.json()).then(p=>setProvider(p.enabled?p.host:'')).catch(()=>{})},[]);
   useEffect(()=>{
     if(hasDraft&&!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
-  },[tab,hasDraft]);
+    if(hasDraft)window.scrollTo({top:0,behavior:'instant'});
+  },[step,hasDraft]);
   useEffect(()=>{if(failure)noticeBox.current?.focus()},[failure,notice]);
   async function save(method:string,body?:unknown,path='/api/draft'){
     setBusy(true);setNotice('');setFailure(false);
     try{
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
+      if(path.startsWith('/api/draft') && method==='DELETE'){
+        setStep('Review');
+        setExportedVersion(null);
+        window.scrollTo({top:0,behavior:'instant'});
+      }
       setRefresh(false);
       setNotice(path.startsWith('/api/visuals')?'Visual references updated.':method==='DELETE'?'Draft deleted.':'Draft saved.');
       return true;
@@ -87,16 +97,26 @@ function App(){
   const review:ReviewAction = async (kind,key='',text='',reviewed=false)=>{
     await save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
   };
-  function openVisuals(){
-    setActive(null);setEditing(false);setTab('Visuals');
+  function navigate(next:Step){
+    setActive(null);
+    setEditing(false);
+    setStep(next);
   }
+  function openVisuals(){navigate('Design')}
   function editor(row?:Row,name?:string){
     if(row?.visual){openVisuals();return;}
     setNa(false);setActive(row??null);setField(row?.field??name??'Objective');setValue(row?.quote??'');
     setConfirmed(row?row.status==='Confirmed':true);setComplete(false);setEditing(true);
     window.setTimeout(()=>document.getElementById('decision')?.focus(),0);
   }
-  async function copy(value:string){setFailure(false);try{await navigator.clipboard.writeText(value);setNotice('Copied to clipboard.')}catch{setNotice('Clipboard unavailable. Select the output text and copy it manually.')}}
+  async function copy(value:string,isBrief:boolean){
+    setFailure(false);
+    try{
+      await navigator.clipboard.writeText(value);
+      if(isBrief && draft)setExportedVersion(version);
+      setNotice('Copied to clipboard.');
+    }catch{setNotice('Clipboard unavailable. Select the output text and copy it manually.')}
+  }
   const check=active&&draft?.evidence[active.id];
   const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
   const chars=Array.from(draft?.original??'');
@@ -106,6 +126,8 @@ function App(){
       <div role={failure?'alert':'status'}>{notice}</div>
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
+    {ready && <Progress key={draft?'draft':'intake'} draft={draft} current={draft?step:'Describe'}
+      exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
@@ -116,44 +138,51 @@ function App(){
       setIntakeMode('voice');document.getElementById('original')?.focus();
     }}/>
     <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
-    <><div className="row title"><div><small>Discovery workspace</small><h1>Project brief</h1></div><div><strong>{draft.score===null?"Unscored":draft.score+"%"}</strong><small> completeness</small></div></div>
-    <nav aria-label="Workspace views">{['Evidence','Grill Me','Visuals','Readiness','Estimate','Review','Handoff'].map(t=><button key={t} aria-controls="workspace-panel" aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setEditing(false);setActive(null)}}>{t}</button>)}</nav>
-    <a className="source-shortcut" href="#source-panel">Jump to original request and live scope</a>
+    <><a className="source-shortcut" href="#source-panel">{step==='Describe'?'Jump to your project features':'Jump to original request and project features'}</a>
     <div className="workspace">
-    <article id="workspace-panel" aria-label={tab} ref={panel} tabIndex={-1}>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
+    <article id="workspace-panel" aria-label={step} ref={panel} tabIndex={-1}>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
     <h2>Review decision</h2>{check&&<EvidenceLink check={check}/>}
-    <label htmlFor="category">Field</label><select id="category" value={field} onChange={e=>{setField(e.target.value);setNa(false)}}>{[...draft.fields.map(f=>f.name),'Other'].map(x=><option key={x}>{x}</option>)}</select>
+    <label htmlFor="category">Field</label><select id="category" value={field} onChange={e=>{setField(e.target.value);setNa(false)}}>{[...draft.fields.map(f=>f.name),'Other'].map(x=><option key={x} value={x}>{fieldLabel(x)}</option>)}</select>
     <label htmlFor="decision">{na?"Why does this field not apply?":"Decision or correction"}</label><textarea id="decision" required value={value} maxLength={12000} onChange={e=>setValue(e.target.value)} rows={4}/>
     {!active && field!=="Other" && !draft.rows.some(r=>r.field===field) && !(field==="Acceptance criteria" && draft.criteria.length>0) &&
       <label><input type="checkbox" checked={na} onChange={e=>setNa(e.target.checked)}/> Field does not apply</label>}
     <label><input type="checkbox" disabled={na} checked={confirmed && !na} onChange={e=>setConfirmed(e.target.checked)}/> Confirm this wording</label>
-    <label><input type="checkbox" checked={confirmed&&complete} disabled={!confirmed || na} onChange={e=>setComplete(e.target.checked)}/> This field is fully specified</label>
+    <label><input type="checkbox" checked={confirmed&&complete} disabled={!confirmed || na} onChange={e=>setComplete(e.target.checked)}/> I’ve added all the details for this topic</label>
     <div className="actions"><button disabled={busy||!value.trim()} className="primary">Save decision</button>
     {active&&active.status!=='Excluded'&&<button type="button" disabled={busy} onClick={()=>void change('priority',active.id,"Won't have")}>Exclude from scope</button>}
     <button type="button" onClick={()=>{setEditing(false);setActive(null)}}>Cancel</button></div></form>:
-    tab==='Estimate'?<Estimates key={draft.revision} estimate={draft.estimate} busy={busy}
+    step==='Describe'?<>
+      <h2>Your original request</h2>
+      <blockquote>{draft.original}</blockquote>
+      <p>To correct a detail, select it in Review. Your original words stay here for reference.</p>
+      <button className="primary" onClick={()=>navigate('Review')}>Review project details →</button>
+    </>:step==='Estimate'?<Estimates key={draft.estimate.assumptions_version} draft={draft} busy={busy}
+      onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
-    tab==='Review'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>setTab('Estimate')}
-      grill={()=>setTab('Grill Me')}/>:
-    tab==='Visuals'?<Visuals draft={draft} busy={busy}
+    step==='Approve'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
+      grill={()=>navigate('Clarify')}/>:
+    step==='Design'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
-    tab==='Grill Me'?<Grill draft={draft} busy={busy} change={change} visuals={openVisuals}/>:tab==='Evidence'?<><div className="row"><h2>Requirement review</h2><button onClick={()=>editor()}>Add decision</button></div>
-    {['Confirmed','Unclear','Missing'].map(status=><section key={status}><h3>{status}</h3>{status==='Missing'?draft.fields.filter(f=>f.status==='Missing').map(f=><button className="item" key={f.name} onClick={()=>editor(undefined,f.name)}>{f.name}<small> Add decision →</small></button>):
-    draft.rows.filter(r=>r.status===status).map(r=><button className="item" key={r.id} onClick={()=>editor(r)}><b>{r.field}</b><span>{r.quote}</span><small>{draft.evidence[r.id]?.source} · Review →</small></button>)}
-    {(status==='Missing'?!draft.fields.some(f=>f.status==='Missing'):!draft.rows.some(r=>r.status===status))&&<small>No items</small>}</section>)}</>:
-    tab==='Readiness'?<><h2>Completeness breakdown</h2><p>Evidence earns partial credit. Review and mark a field fully specified for full credit.</p>{draft.fields.map(f=><div className="line" key={f.name}><span>{f.name}<small>{f.status}</small></span><b>{f.status==="Not applicable"?"Excluded from score":(f.weight*f.value)+" / "+f.weight}</b></div>)}</>:
-    <><h2>{draft.approval.current?'Approved handoff':'Draft handoff'}</h2>
-    <p>Revision {draft.revision}{draft.blockers.length?' · Blocking decisions remain':''}</p>
-    <div className="actions"><button onClick={()=>setTab('Evidence')}>Edit decisions</button><button onClick={()=>setTab('Review')}>Open scope review</button></div>
-    <DownloadBrief draft={draft}/>
+    step==='Clarify'?<Grill draft={draft} busy={busy} change={change} visuals={openVisuals}/>:step==='Review'?<>
+    <div className="row"><h2>What we understood</h2><button onClick={()=>editor()}>Add decision</button></div>
+    <p>Select a detail to check the original wording or correct it. Choose <b>Clarify</b> to answer questions about anything unclear or missing.</p>
+    {['Confirmed','Unclear','Missing'].map(status=><section key={status}><h3>{status}</h3>{status==='Missing'?draft.fields.filter(f=>f.status==='Missing').map(f=><button className="item" key={f.name} onClick={()=>editor(undefined,f.name)}>{fieldLabel(f.name)}<small> Add decision →</small></button>):
+    draft.rows.filter(r=>r.status===status).map(r=><button className="item" key={r.id} onClick={()=>editor(r)}><b>{fieldLabel(r.field)}</b><span>{r.quote}</span><small>{draft.evidence[r.id]?.source} · Review →</small></button>)}
+    {(status==='Missing'?!draft.fields.some(f=>f.status==='Missing'):!draft.rows.some(r=>r.status===status))&&<small>No items</small>}</section>)}
+    <button className="primary continue-review" onClick={()=>navigate('Clarify')}>Clarify your idea →</button></>:
+    <><h2>{draft.approval.current?'Approved brief':'Draft brief'}</h2>
+    <p>Revision {draft.revision}{draft.blockers.length?' · Some details still need your input':''}</p>
+    <div className="actions"><button onClick={()=>navigate('Review')}>Edit decisions</button><button onClick={()=>navigate('Approve')}>Check your requirements</button></div>
+    <DownloadBrief draft={draft} onExport={()=>setExportedVersion(version)}/>
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3 id={'copy-'+k}>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button aria-describedby={'copy-'+k} disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
-      draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'))}>Copy</button></div>
+      draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'),k==='brief')}>Copy</button></div>
     <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}</article>
     <aside id="source-panel" aria-labelledby="source-title" tabIndex={-1}>
-      <h2 id="source-title">Original request</h2><blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>
+      <h2 id="source-title">{step==='Describe'?'Your draft':'Original request'}</h2>
+      {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
-      {draft.blockers.length>0&&<p className="block"><b>Needs clarification</b><br/>{draft.blockers.join(', ')}</p>}
+      {draft.blockers.length>0&&<p className="block"><b>Needs clarification</b><br/>{draft.blockers.map(blockerLabel).join(', ')}</p>}
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
       <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
       <Scope draft={draft} busy={busy} change={change} edit={editor}/><Scratchpad/>

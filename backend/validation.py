@@ -147,7 +147,7 @@ def dependencies(project):
     basis = sorted(scope_signature(r) for r in triggers)
     if not payment_methods_known(rows):
         yield issue("payment-methods", "Dependency", "Payment methods",
-                    "Confirm the payment methods in Grill Me.", triggers)
+                    "Choose the payment methods in the Clarify step.", triggers)
     for key, (title, prompt) in PAYMENT_DECISIONS.items():
         stored = project.get("dependency_decisions", {}).get(key, {})
         source = next((s for s in project.get("sources", []) if s["id"] == stored.get("source")), None)

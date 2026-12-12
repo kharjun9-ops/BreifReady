@@ -7,16 +7,16 @@ type Enter = MouseEventHandler<HTMLAnchorElement>;
 
 const chapters = [
   {
-    title:'Keep the evidence.',
+    title:'Check what we understood.',
     description:'Paste the client’s request. BriefReady keeps the original wording and sorts requirements into confirmed, unclear, and missing. You can trace a finding back to the phrase that supports it.',
   },
   {
     title:'Ask the right question.',
-    description:'Grill Me follows up on what’s unresolved. Answer in text or by voice, and use visual references to agree on what words like “modern” mean for this project.',
+    description:'BriefReady asks about unclear or missing details. Answer in text or by voice, and use visual references to agree on what words like “modern” mean for this project.',
   },
   {
-    title:'Leave with a handoff.',
-    description:'Review acceptance criteria, edit the assumptions behind cost and time ranges, and approve a specific revision. Copy the brief, checklist, or client questions, or download the PDF.',
+    title:'Share your brief.',
+    description:'Agree on how each feature should work, check the estimated cost and time, and approve the brief. Copy the brief, checklist, or client questions, or download the PDF.',
   },
 ];
 
@@ -47,7 +47,7 @@ function ProjectPreview(){
 
 function ChapterPreview({active}:{active:number}){
   return <div className="chapter-preview" aria-hidden="true">
-    <div className="chapter-preview-title"><span>{['Evidence','Grill Me','Handoff'][active]}</span>
+    <div className="chapter-preview-title"><span>{['Review','Clarify','Export'][active]}</span>
       <span className="chapter-step">0{active+1} / 03</span></div>
     <div className="chapter-detail" key={active}>
       {active===0?<><span className="chapter-label">Original wording</span>
@@ -57,7 +57,7 @@ function ChapterPreview({active}:{active:number}){
         <p>When should bookings be available?</p>
         <ul className="chapter-options"><li>Weekdays</li><li>Weekends</li><li>Set specific hours</li></ul></>:
       <><span className="chapter-label">Reviewed brief</span><p>Appointment booking</p>
-        <ul className="chapter-checks"><li>Confirmed requirements</li><li>Acceptance criteria</li><li>Cost and duration range</li></ul></>}
+        <ul className="chapter-checks"><li>Confirmed requirements</li><li>Expected results</li><li>Cost and duration range</li></ul></>}
     </div>
   </div>;
 }
@@ -125,7 +125,7 @@ export function Landing({onEnter}:{onEnter:Enter}){
         <div className="landing-stage landing-shell">
           <div className="hero-copy">
             <h1 id="landing-title">From vague ideas<br/>to <em>clear briefs.</em></h1>
-            <p>BriefReady helps clients and developers agree on what to build. Paste a project request to find what’s confirmed, what needs a conversation, and what belongs in the handoff.</p>
+            <p>BriefReady helps clients and developers agree on what to build. Paste a project request to find what’s confirmed, what needs a conversation, and what goes into the brief.</p>
             <div className="landing-actions"><EnterWorkspace onEnter={onEnter}/><a href="#how-it-works" className="workflow-link">See how it works <span aria-hidden="true">↓</span></a></div>
           </div>
           <ProjectPreview/>

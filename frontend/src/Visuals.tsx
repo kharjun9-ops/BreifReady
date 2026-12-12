@@ -77,8 +77,8 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
   }
 
   return <div className="visual-workspace">
-    <div className="row"><h2>Clarify the look</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
-    <p>Choose references, then confirm the specific details the client wants to carry forward.</p>
+    <div className="row"><h2>Choose your design</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
+    <p>Pick examples you like, then tell us which colours, layouts or details to use. Only the details you confirm go into the brief.</p>
     {error&&<p className="block" role="alert">{error}</p>}
     {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Retry reference library':'Loading references…'}</button>:
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>

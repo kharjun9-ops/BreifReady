@@ -11,6 +11,11 @@
 .estimate-fields label{font-size:.89rem}
 .estimate-fields input[type=number],.estimate-fields input[type=date]{display:block;width:100%;font:inherit;color:inherit;background:#fffefa;border:1px solid #9baa9d;border-radius:5px;padding:8px;margin-top:5px}
 .estimate-fields select{margin-top:5px;padding:8px}
+.priority-row{display:grid;grid-template-columns:minmax(0,1fr) 11rem;align-items:center;gap:8px 18px;padding-top:12px;border-top:1px solid #d4dcd2}
+.priority-row span{overflow-wrap:anywhere}
+.priority-row small{display:block;font-weight:400}
+.priority-row select{margin:0;min-height:44px}
+@media(max-width:560px){.priority-row{grid-template-columns:minmax(0,1fr)}}
 .estimate-fields .custom-range{align-self:center}
 .estimate-fields .effort-item{margin-top:14px;padding-top:14px}
 .effort-item h3{margin:.25em 0;overflow-wrap:anywhere}
