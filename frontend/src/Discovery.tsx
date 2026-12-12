@@ -21,8 +21,9 @@ function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:
     <SpeakQuestion text={q.prompt}/>
     {row && <blockquote>{row.quote}</blockquote>}
     {q.field==='Design'&&<button type="button" onClick={visuals}>Explore visual references</button>}
-    <fieldset disabled={busy}><legend>{q.options.length?'Choose an answer':'Your answer'}</legend>
+    <fieldset disabled={busy}><legend>{q.options.length?(q.mode==='multi'?'Choose all that apply':'Choose one'):'Your answer'}</legend>
     {q.options.map(option=><label className="option" key={option}><input type={q.mode==='multi'?'checkbox':'radio'} name="choice" checked={choices.includes(option)} onChange={()=>pick(option)}/>{option}</label>)}
+    {choices.length>0&&<button className="link" type="button" onClick={()=>setChoices([])}>Clear selection</button>}
     <label htmlFor="interview-answer">{q.options.length?'Custom wording or additional detail':'Decision for the brief'}</label>
     <textarea id="interview-answer" rows={3} maxLength={12000} value={text} onChange={e=>setText(e.target.value)}/>
     <VoiceInput id="answer-transcript" onUse={transcript=>{

@@ -50,3 +50,30 @@ def test_revision_ownership_and_handoff(tmp_path, monkeypatch):
     assert client.get("/api/draft").json()["original"] == first.json()["original"]
     assert client.delete("/api/draft", headers=headers).status_code == 204
     assert client.get("/api/draft").status_code == 404
+
+
+def test_website_fields_are_independent():
+    original = "Create a five-page website for my bakery with online booking for ₹50,000."
+    state = report(dict(original=original, rows=extract(original), reviewed=[], revision=1))
+    assert {row["field"]: row["quote"] for row in state["rows"]} == {
+        "Objective": "Create a five-page website for my bakery",
+        "Deliverables": "five-page website", "Features": "online booking", "Budget": "₹50,000"}
+    assert "Table reservation" in state["interview"][0]["options"]
+    assert all(check["state"] == "linked" for check in state["evidence"].values())
+
+
+def test_style_does_not_obscure_outcome_or_amount():
+    original = "I need a modern website to get more bookings with a budget of $3,000."
+    rows = {row["field"]: row for row in extract(original)}
+    assert rows["Objective"]["quote"] == "get more bookings"
+    assert rows["Budget"]["quote"] == "$3,000"
+    assert rows["Budget"]["status"] == "Confirmed"
+    assert rows["Design"]["status"] == "Unclear"
+    assert extract("Budget undecided.")[0]["status"] == "Unclear"
+
+
+def test_modern_style_does_not_imply_a_redesign():
+    for original, redesign in [("Create a modern website.", False), ("Modernize my website.", True)]:
+        state = report(dict(original=original, rows=extract(original), reviewed=[], revision=1))
+        objective = next(q for q in state["interview"] if q["field"] == "Objective")
+        assert ("redesign" in objective["prompt"]) == redesign

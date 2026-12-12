@@ -32,3 +32,11 @@ Open **Handoff** and select **Download PDF**. The default export contains a one-
 Run `python -m pip install -r backend/requirements-dev.txt` and `python -m pytest backend` from the root. From `frontend`, run `npm run test:e2e` with the backend virtual environment active. Browser tests build and run the local judging server and use Microsoft Edge by default. Set `BROWSER_CHANNEL=chrome` for installed Chrome.
 
 The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill) for typography, shared edges, restrained interaction, and a real product workspace. Codex assisted implementation. Analysis is local by default. To enable optional AI review, set the backend environment variables in `.env.example` to an approved HTTPS chat-completions endpoint, model, and optional key. The user explicitly authorizes sending the original request to the displayed host. Additional verified quotations enter review as unclear. A provider failure leaves the local draft available.
+
+## Guided discovery and page designs
+
+Follow the numbered prompts from request to handoff. The workspace tabs remain available to revisit decisions. Grill Me offers choices based on gaps such as booking type, redesign goal and budget flexibility. Clients can clear selections, supply custom wording or defer. Check original evidence before approving, especially for mixed requests or uncertain amounts. Existing drafts keep their saved extraction.
+
+In Visuals, choose A–E to start a modern design. A confirmed numeric page count or English count from one through ten starts the corresponding number of slides, up to 30. Otherwise the editor starts with one. Rename, add or remove pages as needed. Changing a preset restyles the current page. Apply style to all pages copies the current settings while preserving page names. The preview uses sample content and local fonts, which can vary by device. Check contrast when choosing colors.
+
+Use Save as inspiration before leaving to resume edits later. To resolve an unclear style request, select its original wording and confirm the design details. The brief and detailed PDF record the confirmed page settings as text. Sample content is illustrative and does not add features to the checklist.

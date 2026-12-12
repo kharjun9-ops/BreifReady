@@ -47,7 +47,19 @@ class ReferenceLink(BaseModel):
     label: str = Field(default="", max_length=100)
 
 
+class Slide(BaseModel):
+    name: str = Field(min_length=1, max_length=60, pattern=r"\S")
+    theme: str = Field(pattern="^(Minimal|Luxury|Tech|Corporate|Creative)$")
+    font: str = Field(pattern="^(Arial|Georgia|Verdana|Trebuchet MS|Courier New|system-ui|serif|monospace)$")
+    size: int = Field(ge=14, le=26)
+    background: str = Field(pattern="^#[a-fA-F0-9]{6}$")
+    accent: str = Field(pattern="^#[a-fA-F0-9]{6}$")
+    ink: str = Field(pattern="^#[a-fA-F0-9]{6}$")
+    icons: bool
+
+
 class Direction(BaseModel):
+    slides: list[Slide] = Field(default_factory=list, max_length=30)
     revision: int
     assets: list[str] = Field(default_factory=list, max_length=6)
     uploads: list[str] = Field(default_factory=list, max_length=MAX_UPLOADS)
@@ -74,7 +86,7 @@ def clean_link(link):
 
 
 def empty_direction():
-    return dict(assets=[], uploads=[], links=[], palette="", layout="", attributes={}, replaces=[],
+    return dict(assets=[], uploads=[], links=[], palette="", layout="", attributes={}, slides=[], replaces=[],
                 approved=False, source=None)
 
 
@@ -104,9 +116,9 @@ def apply_direction(project, before, body, uploads):
     valid_targets = {**prior.get("resolved", {}), **unclear}
     if set(body.replaces) - valid_targets.keys():
         raise ValueError("A design decision changed. Reload before saving.")
-    if body.confirm and not (attributes or body.palette or body.layout):
+    if body.confirm and not (body.slides or attributes or body.palette or body.layout):
         raise ValueError("Describe an attribute to carry forward or choose a palette or layout.")
-    updated = dict(assets=list(dict.fromkeys(body.assets)), uploads=list(dict.fromkeys(body.uploads)),
+    updated = dict(slides=[slide.model_dump() for slide in body.slides], assets=list(dict.fromkeys(body.assets)), uploads=list(dict.fromkeys(body.uploads)),
                    links=links, palette=body.palette, layout=body.layout, attributes=attributes,
                    replaces=list(dict.fromkeys(body.replaces)), approved=body.confirm, source=None)
     if {**prior, "source": None, "resolved": {}} == {**updated, "resolved": {}}:
@@ -120,6 +132,10 @@ def apply_direction(project, before, body, uploads):
             parts.append(f"Palette: {name} ({', '.join(colors)})")
         if body.layout:
             parts.append(f"Layout: {LAYOUTS[body.layout]}")
+        for i, slide in enumerate(body.slides, 1):
+            parts.append(f"Page {i} ({slide.name}) — Modern {slide.theme}, {slide.font} {slide.size}px, "
+                         f"text {slide.ink}, background {slide.background}, accent {slide.accent}, "
+                         f"icons {'on' if slide.icons else 'off'}")
         source_text = ". ".join(parts)
         source = add_source(project, "Approved visual attributes", source_text)
         project["sources"][-1]["references"] = dict(

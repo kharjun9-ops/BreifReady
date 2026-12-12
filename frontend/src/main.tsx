@@ -42,9 +42,24 @@ async function api(method:string, body?:unknown, path='/api/draft') {
       'The workspace connection was interrupted. Try again.',0);
   }finally{window.clearTimeout(timeout)}
 }
+const steps = [
+  ['Evidence','Check the extracted details. Select any item to correct it.'],
+  ['Grill Me','Answer one question at a time. Defer anything you need to check.'],
+  ['Visuals','Choose a style, customize each page and save your choices.'],
+  ['Readiness','Check which decisions still need your input.'],
+  ['Estimate','Review the scope and add rates if you need a cost estimate.'],
+  ['Review','Resolve blockers and check the brief before approving.'],
+  ['Handoff','Copy your brief or download a PDF to share.']
+];
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [tab,setTab]=useState('Evidence');
+  const step=steps.findIndex(([name])=>name===tab);
+  function navigate(name:string){
+    if(tab==='Visuals' && name!==tab && document.querySelector('.visual-save[data-dirty=true]') &&
+      !window.confirm('Leave without saving your design changes?'))return;
+    setTab(name);setEditing(false);setActive(null);
+  }
   const [provider,setProvider]=useState('');
   const [refresh,setRefresh]=useState(false);
   const [failure,setFailure]=useState(false);
@@ -70,6 +85,7 @@ function App(){
   async function save(method:string,body?:unknown,path='/api/draft'){
     setBusy(true);setNotice('');setFailure(false);
     try{
+      if(path==='/api/draft'&&method==='POST')setTab('Evidence');
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
       setRefresh(false);
       setNotice(path.startsWith('/api/visuals')?'Visual references updated.':method==='DELETE'?'Draft deleted.':'Draft saved.');
@@ -107,7 +123,7 @@ function App(){
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
-    <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
+    <section className="intake"><div className="intro"><small>Step 1 of 8 · Describe your project</small><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
     <div className="row"><label htmlFor="original">Project request</label><button type="button" className="link" disabled={!!input} onClick={()=>{setInput(example);setIntakeMode('text')}}>Use an example</button></div>
     <textarea id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
@@ -117,7 +133,10 @@ function App(){
     }}/>
     <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
     <><div className="row title"><div><small>Discovery workspace</small><h1>Project brief</h1></div><div><strong>{draft.score===null?"Unscored":draft.score+"%"}</strong><small> completeness</small></div></div>
-    <nav aria-label="Workspace views">{['Evidence','Grill Me','Visuals','Readiness','Estimate','Review','Handoff'].map(t=><button key={t} aria-controls="workspace-panel" aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setEditing(false);setActive(null)}}>{t}</button>)}</nav>
+    {!editing&&<div className="guide"><div><b>Step {step+2} of {steps.length+1} · {tab}</b><div>{steps[step][1]}</div></div>
+      {steps[step+1]&&<button className="primary" disabled={busy} onClick={()=>navigate(steps[step+1][0])}>Next · {steps[step+1][0]} →</button>}
+    </div>}
+    <nav aria-label="Workspace views">{steps.map(([t])=><button key={t} aria-controls="workspace-panel" aria-current={t===tab?'page':undefined} onClick={()=>navigate(t)}>{t}</button>)}</nav>
     <a className="source-shortcut" href="#source-panel">Jump to original request and live scope</a>
     <div className="workspace">
     <article id="workspace-panel" aria-label={tab} ref={panel} tabIndex={-1}>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>

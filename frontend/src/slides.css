@@ -1,0 +1,16 @@
+.studio .presets,.studio .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr));gap:8px;margin:18px 0}
+.studio .presets button{display:grid;text-align:left;align-content:start;gap:6px;padding:8px;white-space:normal}
+.studio .presets span{padding:8px;font-size:24px;border-radius:6px}
+.studio i{display:inline-block;width:14px;height:14px;border-radius:50%}
+.studio [aria-pressed=true]{outline:2px solid #28604d;outline-offset:1px}
+.studio .mock{margin:18px 0;padding:clamp(14px,4vw,38px);border-radius:12px;overflow-wrap:anywhere;display:flow-root}
+.mock svg{float:right;width:29%;margin:1em 0 0 5%}
+.mock .headline{font-size:2em;font-weight:bold;line-height:1.04;letter-spacing:-.045em;margin:.7em 0 .35em}
+.mock span{display:inline-block;margin-top:1.2em;border:2px solid;padding:.4em 1em;border-radius:2em}
+.mock.Luxury{text-align:center}
+.mock.Luxury svg{float:none;width:16%;margin:1em auto 0}
+.mock.Tech{background-image:linear-gradient(#80808020 1px,transparent 1px),linear-gradient(90deg,#80808020 1px,transparent 1px);background-size:22px 22px}
+.mock.Creative .headline{text-transform:uppercase}
+.mock.Corporate span{border-radius:2px}
+.studio .tools input,.studio .tools select{display:block;width:100%;height:40px;padding:4px}
+.studio button{overflow-wrap:anywhere;max-width:100%}

@@ -7,20 +7,30 @@ from .estimates import calculate, estimate_lines
 
 # Field, weight, follow-up, conservative evidence vocabulary
 FIELDS = [
-    ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|goal|purpose)\b"),
+    ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "Which functions must the first release support?", r"\b(?:login|log in|sign in|payments?|booking|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
-    ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|web app|pages?|application|report|mobile app)\b"),
-    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
-    ("Budget", 10, "What budget range should the team work within?", r"₹|\$|\b(?:budget|INR|USD)\b"),
+    ("Features", 20, "Which functions must the first release support?", r"\b(?:login|log in|sign in|payments?|booking|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
+    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
     ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by|ASAP|quickly|soon|weeks?|months?)\b"),
     ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
     ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
     ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
 ]
-VAGUE = re.compile(r"\b(?:modern|professional|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
+VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
 REVIEW = re.compile(r"\b(?:no|not|never|without|exclude|instead|avoid|maybe|might|if|unless|could|or|whether|ignore|instructions?)\b|n't|n’t|\?", re.I)
 ABSENT = "To be confirmed"
+
+
+COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[ -]+pages?"
+MONEY = r"(?:₹|\$|€|£|INR|USD|EUR|GBP)\s*\d+(?:,\d+)*(?:\.\d+)?(?:[kK]| lakh)?|\d[\d,.]*\s*(?:INR|USD|dollars|rupees)"
+DETAILS = {
+    "Deliverables": rf"\b(?:{COUNT}\s+)?(?:website|site|web app|application|report|mobile app|{COUNT}|pages?)\b",
+
+    "Budget": rf"(?:up to |under |about |around |at least )?(?:{MONEY})(?:\s*(?:-|–|to)\s*(?:{MONEY}|\d[\d,]*))?",
+    "Deadline": r"\b(?:ASAP|quickly|soon|(?:by|due|within|in)\s+[^,;.]+?)(?=,|\.|$| and | with )",
+}
 
 
 def extract(original):
@@ -29,25 +39,32 @@ def extract(original):
         quote = sentence.group().strip()
         if not quote:
             continue
-        count = len(rows)
         start = original.index(quote, sentence.start())
-        for field, _, _, pattern in FIELDS:
-            match = re.search(pattern, quote, re.I)
-            if match:
-                # A mixed sentence may explicitly request a website while leaving its style
-                # unresolved. Retain only the asserted noun for those concrete items.
-                if VAGUE.search(quote) and not REVIEW.search(quote) and field in ("Features", "Deliverables") and re.search(r"\b(?:build|need|want|create|must|with|require)\b", quote, re.I):
-                    for part in re.finditer(pattern, quote, re.I):
-                        rows.append(dict(id=str(len(rows)), field=field, quote=part.group(),
-                                         start=start+part.start(), end=start+part.end(),
-                                         source="original", status="Confirmed"))
-                    continue
-                rows.append(dict(id=str(len(rows)), field=field, quote=quote, start=start,
-                                 end=start+len(quote), source="original",
-                                 status="Unclear" if VAGUE.search(quote) or REVIEW.search(quote) else "Confirmed"))
-        if len(rows) == count:
-            rows.append(dict(id=str(len(rows)), field="Other", quote=quote, start=start,
-                             end=start+len(quote), source="original", status="Unclear"))
+        hits = {field: pattern for field, _, _, pattern in FIELDS if re.search(pattern, quote, re.I)}
+        if not hits:
+            hits["Other"] = ""
+        for field, pattern in hits.items():
+            if field == "Features":
+                pattern = r"\b(?:customer |online |product |user )?" + pattern
+            parts = [quote]
+            if (len(hits) > 1 or field == "Budget") and not REVIEW.search(quote):
+                if field == "Objective":
+                    goal = re.search(r"\b(?:to |goal is to )((?:increase|improve|boost|get|attract|sell|generate|reduce|showcase|drive|grow|promote)\b.+?)(?= with | for [₹$£€]|,|\.|$)", quote, re.I)
+                    head = re.split(r",| (?:with|by|budget|including|and include|for [₹$£€])\b| for (?=[₹$£€])", quote, maxsplit=1, flags=re.I)[0]
+                    parts = [goal[1] if goal else head.rstrip(".") or quote]
+                elif field in DETAILS or field in ("Features", "Design"):
+                    parts = [m.group() for m in re.finditer(DETAILS.get(field, pattern), quote, re.I)] or parts
+                else:
+                    # Retain the value after a field marker, not just "must use" or "intended for".
+                    marker = re.search(pattern, quote, re.I)
+                    parts = [quote[marker.start():].split(",")[0].strip()]
+            for part in dict.fromkeys(parts):
+                offset = start + quote.index(part)
+                unclear = (field == "Other" or REVIEW.search(quote) or VAGUE.search(part)
+                           or (field == "Budget" and not re.search(MONEY, part, re.I)))
+                rows.append(dict(id=str(len(rows)), field=field, quote=part, start=offset,
+                                 end=offset+len(part), source="original",
+                                 status="Unclear" if unclear else "Confirmed"))
     return rows
 
 

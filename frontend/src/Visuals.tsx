@@ -1,10 +1,11 @@
+import {Slides,type Slide} from './Slides';
 import {useEffect, useState} from 'react';
 import type {Draft} from './main';
 import './multimodal.css';
 
 type Link = {url:string;label:string};
 export type Direction = {
-  assets:string[]; uploads:string[]; links:Link[]; palette:string; layout:string;
+  slides?:Slide[]; assets:string[]; uploads:string[]; links:Link[]; palette:string; layout:string;
   attributes:Record<string,string>; replaces:string[]; approved:boolean; source:string|null;
 };
 type Catalogue = {
@@ -45,7 +46,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
   },[retry]);
 
   const blockers=draft.rows.filter(r=>r.field==='Design'&&r.status==='Unclear');
-  const canConfirm=Boolean(direction.palette||direction.layout||Object.values(direction.attributes).some(text=>text.trim()));
+  const canConfirm=Boolean(direction.slides?.length||direction.palette||direction.layout||Object.values(direction.attributes).some(text=>text.trim()));
   const dirty=JSON.stringify(direction)!==JSON.stringify(draft.visuals);
   const blocked=busy||uploading;
 
@@ -78,10 +79,15 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
 
   return <div className="visual-workspace">
     <div className="row"><h2>Clarify the look</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
-    <p>Choose references, then confirm the specific details the client wants to carry forward.</p>
+    <p>Try a modern style or use your own references. Save as inspiration to resume later, or confirm to include these choices in your brief.</p>
     {error&&<p className="block" role="alert">{error}</p>}
     {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Retry reference library':'Loading references…'}</button>:
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>
+      <fieldset className="visual-section" disabled={blocked}>
+        <legend>Page designs</legend>
+        <Slides draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
+      </fieldset>
+      <details open={!direction.slides?.length}><summary>Optional references and design notes</summary>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Style references</legend>
         <div className="reference-grid">
@@ -146,12 +152,14 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
             <input type="text" value={direction.attributes[attribute]??''} maxLength={600}
               onChange={e=>update('attributes',{...direction.attributes,[attribute]:e.target.value})}/></label>)}
         </div>
+      </fieldset></details>
+      <fieldset disabled={blocked} hidden={!blockers.length}>
         {!!blockers.length&&<div className="visual-replacements"><h3>Which open decisions does this answer?</h3>
           {blockers.map(row=><label key={row.id}><input type="checkbox" checked={direction.replaces.includes(row.id)}
-            onChange={()=>update('replaces',changedSet(direction.replaces,row.id))}/> {row.quote}</label>)}
+            onChange={()=>update('replaces',changedSet(direction.replaces,row.id))}/> {draft.evidence[row.id]?.context?.trim()||row.quote}</label>)}
         </div>}
       </fieldset>
-      <div className="visual-save">
+      <div className="visual-save" data-dirty={dirty}>
         {dirty&&<p role="status">Your changes are ready to save.</p>}
         <p>Reference images stay as inspiration. The brief records the details you confirm.</p>
         <div className="actions">
