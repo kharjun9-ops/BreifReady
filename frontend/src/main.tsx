@@ -75,6 +75,7 @@ function App(){
   async function save(method:string,body?:unknown,path='/api/draft'){
     setBusy(true);setNotice('');setFailure(false);
     try{
+      if(path==='/api/draft'&&method==='POST')setStep('Review');
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
       if(path.startsWith('/api/draft') && method==='DELETE'){
         setStep('Review');
@@ -98,6 +99,8 @@ function App(){
     await save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
   };
   function navigate(next:Step){
+    if(step==='Design' && next!==step && document.querySelector('.visual-save[data-dirty=true]') &&
+      !window.confirm('Leave without saving your design changes?'))return;
     setActive(null);
     setEditing(false);
     setStep(next);
@@ -127,7 +130,7 @@ function App(){
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
     {ready && <Progress key={draft?'draft':'intake'} draft={draft} current={draft?step:'Describe'}
-      exported={!!version && version===exportedVersion} navigate={navigate}/>}
+      showGuide={!editing && !busy} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>

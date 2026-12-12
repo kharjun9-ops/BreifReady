@@ -34,11 +34,22 @@ type Props = {
   draft:Draft|null;
   current:Step;
   exported:boolean;
+  showGuide:boolean;
   navigate:(step:Step)=>void;
 };
 
-export function Progress({draft,current,exported,navigate}:Props){
+export function Progress({draft,current,exported,navigate,showGuide}:Props){
   const [expanded,setExpanded] = useState(false);
+  const next = steps[steps.indexOf(current)+1];
+  const guidance:Record<Step,string> = {
+    Describe:'Read your original request.',
+    Review:'Check the details and correct anything we missed.',
+    Clarify:'Answer one question at a time or save it for later.',
+    Design:'Choose a style, customise each page and save your choices.',
+    Estimate:'Set priorities and check your cost and time estimates.',
+    Approve:'Check the requirements before approving this revision.',
+    Export:'Copy your brief or download a PDF to share.'
+  };
   const done = draft && completedSteps(draft,exported);
   return <div className="progress">
     <div className="progress-title">
@@ -75,5 +86,9 @@ export function Progress({draft,current,exported,navigate}:Props){
         })}
       </ol>
     </nav>
+    {draft && showGuide && <div className="guide">
+      <span>{guidance[current]}</span>
+      {next && <button className="primary" onClick={()=>navigate(next)}>Next · {next} →</button>}
+    </div>}
   </div>;
 }

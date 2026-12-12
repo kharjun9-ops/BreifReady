@@ -415,3 +415,7 @@ Keep this document updated only for confirmed scope decisions or verified progre
 - The approved synthetic demo produces the one-page summary and detailed appendix with scope, reviewed criteria, estimate, and approved visual reference. See [the judging guide](docs/JUDGING.md) for setup, verification evidence, disclosures, and limits.
 - The demo opens a project overview with a cursor-responsive grid and scroll-linked examples. Its entry link uses a pixel transition to open the existing workspace at `/workspace`, with direct navigation for reduced motion.
 - The workspace now uses Describe → Review → Clarify → Design → Estimate → Approve → Export. Users can revisit their original wording, expand Project completeness, and move directly to any step after analysis. The Approve step still requires explicit approval. Export marks a brief copied or downloaded during the current session for the displayed revision and approval state.
+
+### Guided discovery update
+
+The workspace now provides numbered next steps, narrower evidence for mixed website requests, contextual interview choices and editable modern design slides. The editor stores page appearance in the existing visual draft and records confirmed settings through the revision and evidence workflow. It uses original CSS and SVG examples with system fonts. Codex assisted with implementation and regression tests.

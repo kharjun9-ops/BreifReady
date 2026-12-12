@@ -17,6 +17,20 @@ def question(key, field, prompt, mode="text", options=(), target=None, parent=No
                 target=target, parent=parent)
 
 
+OPTIONS = {
+    "Content ownership": ["Client supplies content", "Team supplies content", "Shared responsibility"],
+    "Objective": ["Generate enquiries", "Sell products", "Increase bookings", "Showcase work"],
+    "Features": ["Contact form", "Search", "Booking", "Customer login", "Online payments"],
+    "Deliverables": ["Landing page", "Multi-page website", "Online store", "Design files"],
+    "Design": ["Modern Minimal", "Modern Luxury", "Modern Tech", "Modern Corporate", "Modern Creative"],
+    "Budget": ["Fixed cap", "Flexible range", "Request a cost estimate first"],
+    "Audience": ["New customers", "Returning customers", "Business buyers", "Internal team"],
+    "Deadline": ["Within two weeks", "Within a month", "Flexible launch date"],
+    "Technical constraints": ["Use existing hosting", "Team recommends platform", "Use existing CMS"],
+    "Acceptance criteria": ["Client walkthrough", "User testing", "Agreed checklist review"],
+}
+
+
 def questions(project, gaps):
     rows = active_rows(project)
     queue = []
@@ -44,8 +58,27 @@ def questions(project, gaps):
             prompt = gap["question"]
             if gap["status"] == "Partial":
                 prompt = "What else, if anything, should be recorded for "+field.lower()+"?"
-            mode, options = ("single", ["Client supplies content", "Team supplies content", "Shared responsibility"]) if field == "Content ownership" else ("text", [])
-            queue.append(question("field-"+field, field, prompt, mode, options))
+            queue.append(question("field-"+field, field, prompt))
+    for q in queue:
+        field = q["field"]
+        if q["mode"] != "text" or field not in OPTIONS:
+            continue
+        options = OPTIONS[field]
+        known = " ".join(r["quote"] for r in rows if r["field"] == field and r["status"] == "Confirmed")
+        if q["target"]:
+            q["prompt"] = next(g["question"] for g in gaps if g["name"] == field)
+        if field == "Features" and re.search(r"\bbooking(s)?\b", known, re.I):
+            q["prompt"] = "What kind of booking should visitors be able to make?"
+            options = ["Appointment booking", "Table reservation", "Class booking", "Room booking"]
+        elif field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
+            q["prompt"] = "What should the redesign improve most?"
+            options = ["Refresh the visual identity", "Improve mobile usability", "Simplify navigation", "Increase enquiries"]
+        elif field == "Budget" and known:
+            q["prompt"] = "How should we treat the stated budget?"
+        elif field == "Deliverables" and re.search(r"pages?|website", known, re.I):
+            options = ["Home page", "About page", "Services page", "Gallery page", "Contact page"]
+        q.update(mode="multi" if field in ("Features", "Deliverables", "Audience") else "single",
+                 options=[v for v in options if v.lower() not in known.lower()])
     skipped = project.get("deferred", {})
     return [dict(q, deferred=skipped.get(q["id"])) for q in queue]
 

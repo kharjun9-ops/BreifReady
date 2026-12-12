@@ -37,7 +37,7 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await page.getByLabel('Hourly rate',{exact:true}).fill('500');
   await page.getByLabel('Productive hours per week',{exact:true}).fill('20');
   await page.getByLabel('Known external charges',{exact:true}).fill('2000');
-  for(const [name,low,high] of [['Require customer login.','10','20'],['Create a website.','30','40']]){
+  for(const [name,low,high] of [['Require customer login.','10','20'],['website','30','40']]){
     const item=page.locator('.effort-item').filter({has:page.getByRole('heading',{name,exact:true})});
     await item.getByLabel('Use custom effort range').check();
     await item.getByLabel('Minimum hours',{exact:true}).fill(low);

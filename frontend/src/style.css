@@ -14,3 +14,4 @@
   .workspace>aside{grid-column:1;grid-row:2}
   .intro h1{font-size:clamp(2.55rem,10vw,3.8rem)}
 }
+.guide{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#e1ece4;padding:18px;border-radius:12px;margin:14px 0}

@@ -14,7 +14,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   const deliverable=page.getByRole('combobox',{name:/^Priority for Deliverables:/});
   const rate=page.getByLabel('Hourly rate',{exact:true});
   await rate.fill('500');
-  const website=page.locator('.effort-item').filter({hasText:'clothing business'});
+  const website=page.locator('.effort-item').filter({hasText:'website'});
   await website.getByLabel('Use custom effort range').check();
   await website.getByLabel('Minimum hours').fill('20');
   await website.getByLabel('Maximum hours').fill('30');
