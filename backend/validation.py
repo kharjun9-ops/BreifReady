@@ -45,15 +45,15 @@ def check_evidence(project):
             if index >= 0 and end <= original_clauses[index].end():
                 context = original_clauses[index].group()
         if not matches:
-            state, message = "invalid", "We couldn’t find these exact words in the saved text."
+            state, message = "invalid", "The quote or its position does not match the recorded source."
         elif row["status"] == "Unclear":
-            state, message = "review", "Read the full sentence, then confirm or correct this detail."
+            state, message = "review", "Read the source in context and confirm or correct the decision."
         elif row["source"] == "original" and row["status"] == "Confirmed" and (
             NEGATION.search(context) or UNCERTAINTY.search(context) or REFERENCE_ONLY.search(context)
         ):
-            state, message = "review", "Check the full sentence. It may describe an example, a condition or something to leave out."
+            state, message = "review", "The surrounding wording may negate, qualify, or only refer to this requirement."
         else:
-            state, message = "linked", "We found these exact words in the saved text."
+            state, message = "linked", "Exact wording matched to its source."
         checks[row["id"]] = dict(state=state, source=label, context=context, message=message)
     return checks
 
@@ -96,7 +96,7 @@ def conflict_rules(rows):
               not re.search(r"\b(?:no|disable|disallow|exclude|without)\s+guest checkout\b|\bguest checkout (?:is )?(?:not|disabled|excluded)\b", r["quote"], re.I)]
     if mandatory and guests:
         yield issue("guest-vs-registration", "Conflict", "Guest checkout and required registration",
-                    "Do customers need an account to check out? Edit or remove the detail that doesn’t fit.",
+                    "Decide whether registration applies to checkout. Edit the wording or exclude the conflicting requirement.",
                     [*mandatory, *guests])
     for key, title, pattern in [
         ("payments-conflict", "Payments are both included and excluded", PAYMENTS),
@@ -147,7 +147,7 @@ def dependencies(project):
     basis = sorted(scope_signature(r) for r in triggers)
     if not payment_methods_known(rows):
         yield issue("payment-methods", "Dependency", "Payment methods",
-                    "Choose how customers can pay in Questions.", triggers)
+                    "Choose the payment methods in the Clarify step.", triggers)
     for key, (title, prompt) in PAYMENT_DECISIONS.items():
         stored = project.get("dependency_decisions", {}).get(key, {})
         source = next((s for s in project.get("sources", []) if s["id"] == stored.get("source")), None)
@@ -160,9 +160,9 @@ def proposed_criterion(row):
     if NEGATION.search(text) or UNCERTAINTY.search(text):
         return ""
     if re.search(r"\bpassword (?:reset|recovery)\b", text, re.I):
-        return "After resetting their password, an account holder can sign in with the new password."
+        return "Given an existing account, when its owner completes the agreed password recovery steps, they can sign in with the new password."
     if LOGIN.search(text) and re.search(r"\b(?:log ?in|sign ?in)\b", text, re.I):
-        return "People can sign in with the right account details. If the details are wrong, they see an error and stay signed out."
+        return "Given an existing account, valid credentials allow sign-in. Invalid credentials show an error and leave the user signed out."
     if PAYMENTS.search(text):
         return "When a customer submits an agreed payment method, a successful payment is recorded once. A failed payment leaves the order unpaid."
     return ""
@@ -185,7 +185,7 @@ def criteria(project):
 
 def validate(project, checks):
     issues = [
-        issue("evidence-"+r["id"], "Evidence", "Check the original wording", checks[r["id"]]["message"], [r],
+        issue("evidence-"+r["id"], "Evidence", "Evidence needs review", checks[r["id"]]["message"], [r],
               critical=(checks[r["id"]]["state"] == "invalid" or r["field"] in ("Features", "Deliverables", "Objective")))
         for r in project["rows"]
         if r["status"] in ("Confirmed", "Unclear") and checks[r["id"]]["state"] != "linked"

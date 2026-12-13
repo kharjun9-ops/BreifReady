@@ -1,6 +1,5 @@
 import {useState} from 'react';
-import type {Draft} from './main';
-import {fieldLabel} from './Progress';
+import type {Draft, Row} from './main';
 import './estimate.css';
 
 type Range<T> = {low:T;high:T};
@@ -39,9 +38,9 @@ function formatted(value:Range<number>|null, unit='', currency?:string){
 
 export function EstimateSummary({estimate}:{estimate:Estimate}){
   return <div className="estimate-metrics">
-    <div><small>Work hours</small><strong>{formatted(estimate.effort,'hours')}</strong></div>
-    <div><small>Estimated cost</small><strong>{formatted(estimate.cost,'',estimate.assumptions.currency)}</strong></div>
-    <div><small>Time to finish</small><strong>{formatted(estimate.duration,'weeks')}</strong></div>
+    <div><small>Effort</small><strong>{formatted(estimate.effort,'hours')}</strong></div>
+    <div><small>Indicative cost</small><strong>{formatted(estimate.cost,'',estimate.assumptions.currency)}</strong></div>
+    <div><small>Elapsed duration</small><strong>{formatted(estimate.duration,'weeks')}</strong></div>
   </div>
 }
 
@@ -54,18 +53,18 @@ function NumberField({label,value,change,min='0',max,required=false}:{
 
 type PriorityChange = (id:string,priority:string)=>Promise<void>;
 
-function Priorities({draft,busy,onPriority}:{draft:Draft;busy:boolean;onPriority:PriorityChange}){
-  const eligible=draft.rows.filter(row=>
+function Priorities({rows,busy,onPriority}:{rows:Row[];busy:boolean;onPriority:PriorityChange}){
+  const eligible=rows.filter(row=>
     (row.field==='Features'||row.field==='Deliverables') &&
     (row.status==='Confirmed'||row.status==='Excluded')
   );
   if(!eligible.length)return null;
   return <fieldset className="estimate-fields priorities" disabled={busy}>
-    <legend>What matters most?</legend>
+    <legend>Feature and deliverable priorities</legend>
     <small>Priorities save immediately. Choose “Won’t have” to leave an item out of this estimate and checklist.</small>
     {eligible.map(row=><label className="priority-row" key={row.id}>
-      <span><small>{fieldLabel(draft,row.field)}{row.status==='Excluded'?' · Excluded':''}</small>{row.quote}</span>
-      <select aria-label={'Priority for '+fieldLabel(draft,row.field)+': '+row.quote}
+      <span><small>{row.field}{row.status==='Excluded'?' · Excluded':''}</small>{row.quote}</span>
+      <select aria-label={'Priority for '+row.field+': '+row.quote}
         value={row.status==='Excluded'?"Won't have":row.priority??''}
         onChange={event=>void onPriority(row.id,event.target.value)}>
         <option value="" disabled>Choose priority</option>
@@ -74,7 +73,7 @@ function Priorities({draft,busy,onPriority}:{draft:Draft;busy:boolean;onPriority
       </select>
     </label>)}
     {eligible.some(row=>row.status==='Excluded')&&
-      <small>Changing an excluded item’s priority moves it to Unclear. Confirm it under Your details to include it again.</small>}
+      <small>Changing an excluded item’s priority moves it to Unclear. Confirm it in Review to include it again.</small>}
   </fieldset>;
 }
 
@@ -113,55 +112,51 @@ export function Estimates({draft,busy,onPriority,save}:EstimateProps){
       items:onlyOverrides});
   }
   return <div className="estimate-workspace">
-    <div className="row"><h2>Estimate cost and time</h2><span className="review-state">{estimate.status==='complete'?'Estimate ready':
-      estimate.status==='partial'?'Some items missing':estimate.status==='conditional'?'Needs more details':'Estimate pending'}</span></div>
+    <div className="row"><h2>Estimate cost and time</h2><span className="review-state">{estimate.status==='complete'?'Indicative':
+      estimate.status==='partial'?'Partial scope':estimate.status==='conditional'?'Conditional':'Estimate pending'}</span></div>
     <p>Enter your hourly rate and weekly hours to estimate the work you’ve confirmed. Check these ranges with your developer before committing.</p>
     <EstimateSummary estimate={estimate}/>
-    <details className="estimate-method">
-      <summary>How we calculated this estimate</summary>
-      <p>We add up the work hours, setup and testing. We multiply those hours by the hourly rate and add other costs. The timeline uses the hours available each week plus waiting time.</p>
-      <small>Brief version {estimate.revision} · Calculation method {estimate.model} · Settings version {estimate.assumptions_version}</small>
-    </details>
+    <small>Saved estimate · Model {estimate.model} · Assumptions v{estimate.assumptions_version} · Revision {estimate.revision}</small>
     {!!estimate.warnings.length&&<ul className="estimate-notes">{estimate.warnings.map(message=><li key={message}>{message}</li>)}</ul>}
-    <section><h3>Client’s budget and deadline</h3>
+    <section><h3>Client constraints</h3>
       <div className="estimate-grid">
         {(['budget','deadline'] as const).map(key=><div key={key}><b>{key==='budget'?'Client budget':'Requested deadline'}</b>
           <p>{estimate.client[key].join(' / ')||'To be confirmed'}</p>
           {estimate.comparison[key]&&<small>{estimate.comparison[key]}</small>}</div>)}
       </div>
-      <small>To compare costs, use the same currency as the client. To compare dates, include a start date and a full deadline.</small>
+      <small>Budget comparisons use an amount in the estimate currency. Deadline comparisons use a full date and a project start date.</small>
     </section>
-    <Priorities draft={draft} busy={busy} onPriority={onPriority}/>
+    <Priorities rows={draft.rows} busy={busy} onPriority={onPriority}/>
     <form onSubmit={event=>{event.preventDefault();void submit()}}>
       <fieldset className="estimate-fields" disabled={busy}>
-        <legend>Rates, hours and extra costs</legend>
+        <legend>Editable assumptions</legend>
         <div className="estimate-grid">
           <label>Currency<select value={assumptions.currency} onChange={e=>update('currency',e.target.value)}>
             {['INR','USD','EUR','GBP','CAD','AUD'].map(currency=><option key={currency}>{currency}</option>)}
           </select></label>
           <NumberField label="Hourly rate" value={assumptions.hourly_rate} min="0.01" max="1000000" change={s=>update('hourly_rate',s)}/>
-          <NumberField label="Hours available per week" value={assumptions.hours_per_week} min="0.01" max="168" change={s=>update('hours_per_week',s)}/>
+          <NumberField label="Productive hours per week" value={assumptions.hours_per_week} min="0.01" max="168" change={s=>update('hours_per_week',s)}/>
           <label>Project start date<input type="date" min="1900-01-01" max="2300-12-31"
             value={assumptions.start_date??''} onChange={e=>update('start_date',e.target.value)}/></label>
-          <NumberField label="Minimum setup hours" value={assumptions.shared_setup.low} max="100000" required
+          <NumberField label="Shared setup minimum hours" value={assumptions.shared_setup.low} max="100000" required
             change={low=>update('shared_setup',{...assumptions.shared_setup,low})}/>
-          <NumberField label="Maximum setup hours" value={assumptions.shared_setup.high} max="100000" required
+          <NumberField label="Shared setup maximum hours" value={assumptions.shared_setup.high} max="100000" required
             change={high=>update('shared_setup',{...assumptions.shared_setup,high})}/>
-          <NumberField label="Extra time for testing and changes (%)" value={assumptions.testing_percent} max="100" required change={s=>update('testing_percent',s)}/>
-          <NumberField label="Other costs" value={assumptions.external_charges} max="1000000000" required change={s=>update('external_charges',s)}/>
-          <NumberField label="Waiting time (weeks)" value={assumptions.sequencing_weeks} max="260" required
+          <NumberField label="Testing and revision allowance (%)" value={assumptions.testing_percent} max="100" required change={s=>update('testing_percent',s)}/>
+          <NumberField label="Known external charges" value={assumptions.external_charges} max="1000000000" required change={s=>update('external_charges',s)}/>
+          <NumberField label="Dependency and waiting time (weeks)" value={assumptions.sequencing_weeks} max="260" required
             change={s=>update('sequencing_weeks',s)}/>
         </div>
-        <small>We count setup once. Testing adds work hours. Waiting time makes the project take longer without adding to the bill.</small>
+        <small>Shared setup is counted once. The testing allowance adds effort. Waiting time extends elapsed duration and does not add billable hours.</small>
       </fieldset>
       <fieldset className="estimate-fields" disabled={busy}>
-        <legend>Hours for each item</legend>
-        <small>These hours are starting estimates. Enter your own hours if tasks overlap or the estimate looks off.</small>
-        {estimate.items.length===0&&<p>Confirmed features and work will appear here.</p>}
+        <legend>Effort by scope item</legend>
+        <small>Catalogue ranges are planning assumptions. Use a custom range if work overlaps or the baseline does not fit.</small>
+        {estimate.items.length===0&&<p>Confirmed features and deliverables will appear here.</p>}
         {estimate.items.map(item=>{
           const edit=inputFor(item);
           return <section className="effort-item" key={item.id}>
-            <div className="row"><small>{fieldLabel(draft,item.field)}{item.priority?' · '+item.priority:''}</small><b>{formatted(item.hours,'hours')}</b></div>
+            <div className="row"><small>{item.field}{item.priority?' · '+item.priority:''}</small><b>{formatted(item.hours,'hours')}</b></div>
             <h3>{item.text}</h3><small>{item.source}</small>
             <div className="estimate-grid">
               <label>Complexity<select disabled={Boolean(edit.hours)} value={edit.complexity}
@@ -170,7 +165,7 @@ export function Estimates({draft,busy,onPriority,save}:EstimateProps){
               </select></label>
               <label className="custom-range"><input type="checkbox" checked={Boolean(edit.hours)} onChange={e=>changeItem(item,{
                 hours:e.target.checked?{low:item.hours?.low.toString()??'',high:item.hours?.high.toString()??''}:null
-              })}/> Enter my own hours</label>
+              })}/> Use custom effort range</label>
               {edit.hours&&<>
                 <NumberField label="Minimum hours" value={edit.hours.low} max="100000" required
                   change={low=>changeItem(item,{hours:{low,high:edit.hours!.high}})}/>
@@ -180,10 +175,10 @@ export function Estimates({draft,busy,onPriority,save}:EstimateProps){
             </div>
           </section>
         })}
-        {!!estimate.excluded.length&&<details><summary>Left out of this estimate</summary><ul>{estimate.excluded.map(text=><li key={text}>{text}</li>)}</ul></details>}
+        {!!estimate.excluded.length&&<details><summary>Excluded scope</summary><ul>{estimate.excluded.map(text=><li key={text}>{text}</li>)}</ul></details>}
       </fieldset>
       {error&&<p role="alert" className="block">{error}</p>}
-      <button className="primary" disabled={busy}>Save and update estimate</button>
+      <button className="primary" disabled={busy}>Save assumptions and recalculate</button>
     </form>
   </div>;
 }
@@ -214,12 +209,12 @@ export function DownloadBrief({draft,onExport}:{draft:Draft;onExport:()=>void}){
     }catch(error){setNotice((error as Error).message)}
     finally{setBusy(false)}
   }
-  return <section className="pdf-export"><h3>Save a PDF</h3>
+  return <section className="pdf-export"><h3>PDF export</h3>
     <div className="actions">
       <button type="button" className="primary" disabled={busy} onClick={()=>void download()}>{busy?'Preparing PDF…':'Download PDF'}</button>
-      <label><input type="checkbox" checked={appendix} onChange={event=>setAppendix(event.target.checked)}/> Include full project details</label>
+      <label><input type="checkbox" checked={appendix} onChange={event=>setAppendix(event.target.checked)}/> Include detailed appendix</label>
     </div>
-    <small>{appendix?'Includes the summary, full brief, estimates and approved design examples.':'One-page summary only.'}</small>
+    <small>{appendix?'Executive summary, full brief, estimate details and any approved design references.':'One-page executive summary.'}</small>
     {notice&&<p role="status">{notice}</p>}
   </section>;
 }

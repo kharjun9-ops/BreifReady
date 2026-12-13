@@ -28,7 +28,7 @@ PALETTES = [
     ("ink", "Ink and brass", ["#e9dfca", "#ad8343", "#282520"]),
     ("citrus", "Citrus and cobalt", ["#f7ea70", "#f79c77", "#2633a8"]),
 ]
-LAYOUTS = {"single": "Single page", "grid": "Grid of cards", "dashboard": "Dashboard", "catalogue": "Product catalogue"}
+LAYOUTS = {"single": "Single page", "grid": "Grid or bento", "dashboard": "Dashboard", "catalogue": "Product catalogue"}
 ATTRIBUTES = ("Typography", "Spacing", "Palette", "Layout", "Imagery", "Motion")
 OWN_ASSETS = "Original reference artwork created for Team TechChase"
 
@@ -105,10 +105,10 @@ def apply_direction(project, before, body, uploads):
     if (set(body.assets) - assets.keys() or set(body.uploads) - uploads.keys()
             or (body.palette and body.palette not in palettes)
             or (body.layout and body.layout not in LAYOUTS) or set(body.attributes) - set(ATTRIBUTES)):
-        raise ValueError("One of your design choices is no longer available.")
+        raise ValueError("A reference, palette, layout, or attribute is no longer available.")
     attributes = {k: v.strip() for k, v in body.attributes.items() if v.strip()}
     if any(len(v) > 600 for v in attributes.values()):
-        raise ValueError("Keep each design detail under 600 characters.")
+        raise ValueError("Keep each design attribute under 600 characters.")
     entered_links = (link for link in body.links if link.url.strip() or link.label.strip())
     links = list({item["url"]: item for item in map(clean_link, entered_links)}.values())
     prior = visual_view(project)
@@ -117,7 +117,7 @@ def apply_direction(project, before, body, uploads):
     if set(body.replaces) - valid_targets.keys():
         raise ValueError("A design decision changed. Reload before saving.")
     if body.confirm and not (body.slides or attributes or body.palette or body.layout):
-        raise ValueError("Describe a design detail or choose colors or a layout.")
+        raise ValueError("Describe an attribute to carry forward or choose a palette or layout.")
     updated = dict(slides=[slide.model_dump() for slide in body.slides], assets=list(dict.fromkeys(body.assets)), uploads=list(dict.fromkeys(body.uploads)),
                    links=links, palette=body.palette, layout=body.layout, attributes=attributes,
                    replaces=list(dict.fromkeys(body.replaces)), approved=body.confirm, source=None)
@@ -129,7 +129,7 @@ def apply_direction(project, before, body, uploads):
         parts = [f"{key}: {value}" for key, value in attributes.items()]
         if body.palette:
             name, colors = palettes[body.palette]
-            parts.append(f"Colors: {name} ({', '.join(colors)})")
+            parts.append(f"Palette: {name} ({', '.join(colors)})")
         if body.layout:
             parts.append(f"Layout: {LAYOUTS[body.layout]}")
         for i, slide in enumerate(body.slides, 1):
@@ -170,7 +170,7 @@ def reference_summary(project):
     refs = source["references"]
     items = [f'{r["name"]} ({r["provenance"]})' for r in refs["catalogue"] + refs["uploads"]]
     items.extend(f'{r["label"]} ({r["url"]})' for r in refs["links"])
-    return ["Design examples: " + "; ".join(items)] if items else []
+    return ["Design references (inspiration): " + "; ".join(items)] if items else []
 
 
 def filename_label(name):

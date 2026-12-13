@@ -5,17 +5,17 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({width,height:900});
     await page.goto('/workspace');
     await page.getByLabel('Project request').fill('Build a modern website quickly.');
-    await page.getByRole('button',{name:'Check my request'}).click();
+    await page.getByRole('button',{name:'Analyse request'}).click();
     await expect(page.getByText('Original request',{exact:true})).toBeVisible();
     await page.screenshot({path:info.outputPath('review-'+width+'.png')});
-    await page.getByRole('button',{name:'Add a detail',exact:true}).click();
-    await page.getByLabel('Topic',{exact:true}).selectOption('Budget');
-    await page.getByLabel('What should the brief say?').fill('₹50,000');
+    await page.getByRole('button',{name:'Add decision',exact:true}).click();
+    await page.getByLabel('Field',{exact:true}).selectOption('Budget');
+    await page.getByLabel('Decision or correction').fill('₹50,000');
     await page.getByLabel('I’ve added all the details for this topic').check();
-    await page.getByRole('button',{name:'Save detail'}).click();
-    await expect(page.getByText('Saved version 2',{exact:false})).toBeVisible();
+    await page.getByRole('button',{name:'Save decision'}).click();
+    await expect(page.getByText('Saved revision 2',{exact:false})).toBeVisible();
     await page.reload();
-    await page.getByRole('button',{name:'Copy or save',exact:true}).click();
+    await page.getByRole('button',{name:'Export',exact:true}).click();
     await expect(page.locator('pre').first()).toContainText('Budget: ₹50,000');
     await expect(page.locator('pre').nth(1)).toHaveText('☐ website');
     await context.grantPermissions(['clipboard-read','clipboard-write']);
@@ -25,9 +25,9 @@ for (const width of [390, 1440]) {
     page.once('dialog',d=>d.accept());
     await page.getByRole('button',{name:'Delete draft'}).click();
     await expect(page.getByLabel('Project request')).toBeVisible();
-    await expect(page.locator('.progress')).toHaveCount(0);
+    await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Describe');
     await page.getByRole('button',{name:'Use an example'}).click();
-    await page.getByRole('button',{name:'Check my request'}).click();
-    await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Your details');
+    await page.getByRole('button',{name:'Analyse request'}).click();
+    await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Review');
   });
 }

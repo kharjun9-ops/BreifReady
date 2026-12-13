@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
 import type {MouseEventHandler} from 'react';
-import {stepLabels} from './Progress';
 import {WarpedGrid} from './LandingEffects';
 import './landing.css';
 
@@ -9,11 +8,11 @@ type Enter = MouseEventHandler<HTMLAnchorElement>;
 const chapters = [
   {
     title:'Check what we understood.',
-    description:'Paste the client’s request. See what’s confirmed, what’s unclear and what’s missing. Select a detail to see the client’s exact words.',
+    description:'Paste the client’s request. BriefReady keeps the original wording and sorts requirements into confirmed, unclear, and missing. You can trace a finding back to the phrase that supports it.',
   },
   {
     title:'Ask the right question.',
-    description:'BriefReady asks about unclear or missing details. Answer in text or by voice, and use design examples to agree on what words like “modern” mean for this project.',
+    description:'BriefReady asks about unclear or missing details. Answer in text or by voice, and use visual references to agree on what words like “modern” mean for this project.',
   },
   {
     title:'Share your brief.',
@@ -48,7 +47,7 @@ function ProjectPreview(){
 
 function ChapterPreview({active}:{active:number}){
   return <div className="chapter-preview" aria-hidden="true">
-    <div className="chapter-preview-title"><span>{[stepLabels.Review,stepLabels.Clarify,stepLabels.Export][active]}</span>
+    <div className="chapter-preview-title"><span>{['Review','Clarify','Export'][active]}</span>
       <span className="chapter-step">0{active+1} / 03</span></div>
     <div className="chapter-detail" key={active}>
       {active===0?<><span className="chapter-label">Original wording</span>
@@ -58,7 +57,7 @@ function ChapterPreview({active}:{active:number}){
         <p>When should bookings be available?</p>
         <ul className="chapter-options"><li>Weekdays</li><li>Weekends</li><li>Set specific hours</li></ul></>:
       <><span className="chapter-label">Reviewed brief</span><p>Appointment booking</p>
-        <ul className="chapter-checks"><li>Confirmed details</li><li>Expected results</li><li>Cost and duration range</li></ul></>}
+        <ul className="chapter-checks"><li>Confirmed requirements</li><li>Expected results</li><li>Cost and duration range</li></ul></>}
     </div>
   </div>;
 }
@@ -95,7 +94,7 @@ function Workflow(){
   return <section className="landing-workflow landing-shell" id="how-it-works" aria-labelledby="workflow-heading" ref={ref}>
     <div className="workflow-heading">
       <p className="landing-kicker">How it works</p>
-      <h2 id="workflow-heading">From first message<br/>to <em>a clear plan.</em></h2>
+      <h2 id="workflow-heading">From first message<br/>to <em>reviewed scope.</em></h2>
     </div>
     <div className="workflow-grid">
       <div className="workflow-chapters">

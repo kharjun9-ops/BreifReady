@@ -22,7 +22,7 @@ MULTIPLIERS = {"simple": DEC("0.75"), "standard": DEC("1"), "complex": DEC("1.5"
 
 # Planning baselines for this prototype. Values are editable at the item level.
 CATALOGUE = [
-    (r"\b(?:web\s*site|web app)\b", "Website setup", 8, 14),
+    (r"\b(?:web\s*site|web app)\b", "Website shell", 8, 14),
     (r"\b(?:password recovery|password reset)\b", "Password recovery", 4, 8),
     (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),
     (r"\b(?:online payments?|payment gateway|accept payments?)\b", "Online payments", 12, 24),
@@ -159,12 +159,12 @@ def item_estimate(row, saved):
     elif len(matches) == 1:
         label, low, high = matches[0]
         scale = MULTIPLIERS[complexity]
-        source = "Suggested hours for " + label.lower()
+        source = label + " baseline"
         bounds = (low * scale, high * scale)
     elif len(matches) > 1:
-        source = "This includes several tasks. Estimate their hours together or list them separately."
+        source = "Multiple capabilities. Set one combined range or split the requirement."
     else:
-        source = "Enter minimum and maximum hours for this item."
+        source = "No catalogue match. Add an effort range."
     return dict(id=row["id"], text=row["quote"], field=row["field"], priority=row.get("priority"),
                 complexity=complexity, override=override.model_dump(mode="json") if override else None,
                 source=source, hours=rounded(bounds, DEC("0.1"))), bounds
@@ -194,17 +194,17 @@ def calculate(project, findings, blockers):
     dependencies = [f["title"] for f in findings if f["category"] == "Dependency" and not f["resolved"]]
     warnings = []
     if not rows:
-        warnings.append("Confirm at least one item to start an estimate.")
+        warnings.append("Confirm a feature or deliverable to start an estimate.")
     if unknown:
-        warnings.append(f"Items without estimated hours ({len(unknown)}) are left out of the totals.")
+        warnings.append(f"{len(unknown)} confirmed scope item(s) need an effort range. Totals cover items with a range.")
     if not config.hourly_rate:
         warnings.append("Enter an hourly rate to calculate cost.")
     if not config.hours_per_week:
-        warnings.append("Enter the hours available each week to see how long the project could take.")
+        warnings.append("Enter productive hours per week to calculate duration.")
     if dependencies:
-        warnings.append("The timeline depends on your choices for " + ", ".join(dependencies) + ".")
+        warnings.append("Timing remains conditional on unresolved dependencies: " + ", ".join(dependencies) + ".")
     if blockers and not dependencies:
-        warnings.append("Some decisions could change these estimates. Check them before making plans.")
+        warnings.append("Scope still has blocking decisions. Review it before relying on these ranges.")
 
     client = {field.lower(): [r["quote"] for r in project["rows"] if r["field"]==field and r["status"]=="Confirmed"]
               for field in ("Budget", "Deadline")}
@@ -236,10 +236,10 @@ def range_text(value, unit, pending="To be confirmed"):
 def estimate_lines(estimate):
     assumptions = estimate["assumptions"]
     return [
-        "Estimated cost and time",
-        "Work: " + range_text(estimate["effort"], "hours"),
+        f"Indicative estimate ({estimate['status']}, model {estimate['model']}, assumptions v{estimate['assumptions_version']})",
+        "Effort: " + range_text(estimate["effort"], "hours"),
         "Cost: " + range_text(estimate["cost"], assumptions["currency"]),
-        "Time to finish: " + range_text(estimate["duration"], "weeks"),
+        "Duration: " + range_text(estimate["duration"], "elapsed weeks"),
         *estimate["warnings"],
     ]
 

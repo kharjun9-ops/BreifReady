@@ -4,12 +4,12 @@ test('customize five independent pages and hand off the saved design',async({pag
   await page.setViewportSize({width:390,height:850});
   await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Modernize my five-page website for $3,000.');
-  await page.getByRole('button',{name:'Check my request'}).click();
-  await page.getByRole('button',{name:/Next · Questions/}).click();
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.getByRole('button',{name:/Next · Clarify/}).click();
   await page.getByLabel('Search',{exact:true}).check();
   await page.getByRole('button',{name:'Confirm answer'}).click();
-  await expect(page.getByText(/Saved version 2/)).toBeVisible();
-  await page.getByRole('button',{name:/Next · Design ideas/}).click();
+  await expect(page.getByText(/Saved revision 2/)).toBeVisible();
+  await page.getByRole('button',{name:/Next · Design/}).click();
   await expect(page.locator('.presets button')).toHaveCount(5);
   await page.getByRole('button',{name:/A · Minimal/}).click();
   await expect(page.getByText('Page 1 of 5')).toBeVisible();
@@ -26,8 +26,8 @@ test('customize five independent pages and hand off the saved design',async({pag
   await page.getByRole('button',{name:'Confirm design details'}).click();
   await expect(page.getByText('Design approved',{exact:true})).toBeVisible();
   await page.reload();
-  await page.getByRole('button',{name:'Design ideas',exact:true}).click();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
   await expect(preview).toHaveCSS('font-family','Georgia');
-  await page.getByRole('button',{name:'Copy or save',exact:true}).click();
+  await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').first()).toContainText(/Page 1 .*Georgia.*#ffeeaa.*icons off.*Page 5 .*icons on/);
 });

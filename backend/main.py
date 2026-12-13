@@ -94,14 +94,14 @@ def at_revision(db, request, revision):
     db.execute("BEGIN IMMEDIATE")
     owner, project = current(db, request)
     if revision != project["revision"]:
-        raise HTTPException(409, "This draft changed. Reload to see the latest version.")
+        raise HTTPException(409, "This draft changed. Reload to review the latest revision.")
     return owner, project
 
 
 def persist(db, owner, project, revision):
     if not db.execute("UPDATE drafts SET revision=?, data=? WHERE owner=? AND revision=?",
                       (project["revision"], json.dumps(project), owner, revision)).rowcount:
-        raise HTTPException(409, "This draft changed. Reload to see the latest version.")
+        raise HTTPException(409, "This draft changed. Reload to review the latest revision.")
 
 
 def save_scope(db, owner, project, before, source=None, resolution_text=None):
@@ -184,7 +184,7 @@ def create(body: Intake, request: Request, response: Response):
 @app.patch("/api/draft")
 def edit(body: Edit, request: Request):
     if body.field not in [f[0] for f in FIELDS]+["Other"] or not body.text.strip():
-        raise HTTPException(422, "Enter a detail and choose a topic.")
+        raise HTTPException(422, "Enter a decision and select a valid field.")
     with connection() as db:
         owner, project = at_revision(db, request, body.revision)
         before = report(project)
@@ -192,13 +192,13 @@ def edit(body: Edit, request: Request):
         old = next((r for r in project["rows"] if r["id"] == rid), None)
         excluded = project.setdefault("not_applicable", {})
         if body.not_applicable and (body.field == "Other" or any(r["field"] == body.field for r in project["rows"])):
-            raise HTTPException(422, "Check the existing details in this topic one at a time.")
+            raise HTTPException(422, "A field with recorded evidence must be reviewed individually.")
         if body.not_applicable and body.field == "Acceptance criteria" and before["criteria"]:
-            raise HTTPException(422, "Check the expected result for each feature in Approve brief.")
+            raise HTTPException(422, "Check the expected result for each confirmed feature in the Approve step.")
         if body.row_id and not old:
             raise HTTPException(404, "Unknown requirement")
         if rid == visuals.VISUAL_ROW or (old and visuals.superseded(project, old)):
-            raise HTTPException(422, "Open Design ideas to change this detail.")
+            raise HTTPException(422, "Open Design to change this detail.")
         source = add_source(project, "User decision", body.text)
         project["rows"] = [r for r in project["rows"] if r["id"] != rid]
         if body.not_applicable:
@@ -252,7 +252,7 @@ def change_scope(body: ScopeAction, request: Request):
         original_count = len(project["sources"])
         row = next((r for r in project["rows"] if r["id"]==body.key), None)
         if row and (row["id"] == visuals.VISUAL_ROW or visuals.superseded(project, row)):
-            raise HTTPException(422, "Open Design ideas to change this detail.")
+            raise HTTPException(422, "Open Design to change this detail.")
         try:
             apply_action(project, body, before)
         except ValueError as e:
@@ -330,7 +330,7 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
         db.execute("BEGIN")
         owner, project = current(db, request)
         if revision != project["revision"]:
-            raise HTTPException(409, "This draft changed. Reload before downloading the latest version.")
+            raise HTTPException(409, "This draft changed. Reload before downloading its current revision.")
         state = report(project)
         handoff = state["approval"]["latest"] if state["approval"]["current"] else state
         direction = handoff.get("visuals", {})

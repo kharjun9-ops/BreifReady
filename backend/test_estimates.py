@@ -88,10 +88,8 @@ def test_pdf_summary_appendix_and_owner_isolation(client):
     assert len(doc.pages) > 2
     extracted = "\n".join(page.extract_text() for page in doc.pages)
     assert "FINAL-DETAIL-SENTINEL" in extracted
-    assert "₹50,000" in extracted and "Needed for approval" in extracted
-    assert "Project checklist" in extracted and "How we calculated the estimate" in extracted
-    assert "What you’ll receive" in extracted and "Tools and systems to use" in extracted
-    assert "Technical constraints" not in extracted and "Acceptance criteria" not in extracted
+    assert "₹50,000" in extracted and "Blocking decisions" in extracted
+    assert "Deliverables checklist" in extracted and "Estimate assumptions and breakdown" in extracted
     with TestClient(main.app) as other:
         assert other.get(path).status_code == 404
     assert client.get("/api/brief.pdf?revision=1").status_code == 409

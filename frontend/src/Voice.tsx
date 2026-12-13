@@ -54,7 +54,7 @@ export function VoiceInput({id,onUse,disabled}:{id:string;onUse:(text:string)=>v
     setPhase('stopping');
     window.clearTimeout(timeout.current);
     try{
-      timeout.current=window.setTimeout(()=>cancel('We couldn’t turn your speech into text. Try again or keep typing.'),5000);
+      timeout.current=window.setTimeout(()=>cancel('No transcript was returned. Try again or keep typing.'),5000);
       active.current.stop();
     }
     catch{cancel('Recording could not finish. Try again or keep typing.')}
@@ -122,9 +122,9 @@ export function VoiceInput({id,onUse,disabled}:{id:string;onUse:(text:string)=>v
   }}>
     <summary>Voice input</summary>
     {!Engine||!window.isSecureContext?<p>Voice input is unavailable here. You can still type.</p>:<>
-      <p>Your browser may send the recording to a speech service. BriefReady stores the text you submit.</p>
+      <p>Your browser’s speech service may process the recording remotely. BriefReady stores the text you submit.</p>
       {phase==='idle'&&<>
-        <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {' '}Let my browser turn speech into text</label>
+        <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {' '}Allow browser speech processing</label>
       </>}
       {phase!=='review'&&<button type="button" disabled={!consent||disabled||phase==='stopping'}
         aria-describedby={phase==='idle'?id+'-help':undefined}
@@ -155,7 +155,7 @@ export function VoiceInput({id,onUse,disabled}:{id:string;onUse:(text:string)=>v
       {phase==='idle'&&<small id={id+'-help'}>Hold to talk, or press once to start and again to stop.</small>}
       {['starting','recording','stopping'].includes(phase)&&<>
         <div className="voice-stage" role="status"><span aria-hidden="true"/>{
-          phase==='starting'?'Waiting for microphone…':phase==='recording'?'Recording · up to 30 seconds':'Finishing your text…'
+          phase==='starting'?'Waiting for microphone…':phase==='recording'?'Recording · up to 30 seconds':'Finishing transcript…'
         }</div>
         {text&&<p className="live-transcript">{text}</p>}
         <div className="actions">
@@ -163,14 +163,14 @@ export function VoiceInput({id,onUse,disabled}:{id:string;onUse:(text:string)=>v
         </div>
       </>}
       {phase==='review'&&<>
-        <label htmlFor={id}>Check what you said</label>
+        <label htmlFor={id}>Edit transcript</label>
         <textarea id={id} ref={editor} rows={3} maxLength={12000} value={text} onChange={e=>setText(e.target.value)}/>
         <small>Check names, dates, amounts, and requirements before using this text.</small>
         <div className="actions">
           <button type="button" disabled={!text.trim()||disabled} onClick={()=>{
-            onUse(text.trim());setText('');setPhase('idle');setMessage('Your words were added. You can still edit them.');
-          }}>Use this text</button>
-          <button type="button" onClick={()=>cancel('Text discarded.')}>Discard text</button>
+            onUse(text.trim());setText('');setPhase('idle');setMessage('Transcript added to the editable text field.');
+          }}>Use transcript</button>
+          <button type="button" onClick={()=>cancel('Transcript discarded.')}>Discard transcript</button>
         </div>
       </>}
     </>}
@@ -216,7 +216,7 @@ export function SpeakQuestion({text}:{text:string}){
   }
   return <div className="spoken-control">
     <button type="button" onClick={toggle}>{speaking?'Stop reading':'Read question aloud'}</button>
-    <small>{error||'Your browser may send the question to a speech service.'}</small>
+    <small>{error||'Your browser’s speech service may process the question text.'}</small>
   </div>
 }
 

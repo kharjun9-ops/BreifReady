@@ -1,144 +1,94 @@
 import {useState} from 'react';
-import type {Draft, Row} from './main';
+import type {Draft} from './main';
 import './progress.css';
 
-export const stepLabels = {
-  Review: 'Your details',
-  Clarify: 'Questions',
-  Design: 'Design ideas',
-  Readiness: 'What’s left',
-  Estimate: 'Cost & time',
-  Approve: 'Approve brief',
-  Export: 'Copy or save',
-};
-export type Step = keyof typeof stepLabels;
-const steps = Object.keys(stepLabels) as Step[];
+const steps = ['Describe', 'Review', 'Clarify', 'Design', 'Estimate', 'Approve', 'Export'] as const;
+export type Step = typeof steps[number];
 
-const guidance:Record<Step,string> = {
-  Review: 'Select a detail to check the wording or make a correction.',
-  Clarify: 'Answer one question at a time. You can save a question for later.',
-  Design: 'Choose how the project should look and confirm the details you like.',
-  Readiness: 'See which details are missing and which ones still need a decision.',
-  Estimate: 'Choose what matters most and estimate the cost and time.',
-  Approve: 'Check what the team will build before you approve the brief.',
-  Export: 'Copy your brief or download it as a PDF. You can share a draft, too.',
-};
+export function fieldLabel(name:string){
+  return name === 'Acceptance criteria' ? 'How we’ll know it’s complete' : name;
+}
 
-export function fieldLabel(draft:Draft, name:string){
-  return draft.fields.find(field=>field.name===name)?.label ?? name;
+export function blockerLabel(name:string){
+  if(name === 'Evidence needs review')return 'Check the original wording';
+  if(name === 'Acceptance criteria review')return 'Check how each feature should work';
+  return name;
 }
 
 function completedSteps(draft:Draft, exported:boolean):Record<Step,boolean>{
   const design = draft.fields.find(field => field.name === 'Design');
   return {
+    Describe: true,
     Review: draft.fields.some(field => field.status === 'Complete')
       && !draft.rows.some(row => row.status === 'Unclear')
       && !draft.validation.some(issue => issue.category === 'Evidence'),
     Clarify: draft.interview.length === 0,
     Design: draft.visuals.approved || design?.status === 'Complete' || design?.status === 'Not applicable',
-    Readiness: draft.score === 100 && !draft.blockers.length,
     Estimate: Boolean(draft.estimate.cost && draft.estimate.duration && draft.estimate.status !== 'partial'),
     Approve: draft.approval.current,
     Export: exported,
   };
 }
 
-function ScoreDetails({draft}:{draft:Draft}){
-  return <div className="score-breakdown">
-    <p>Your score shows how much of the brief is filled in. Some topics are worth more points. Partly filled topics earn half points. We leave out topics that don’t apply.</p>
-    {draft.fields.map(field=><div className="line" key={field.name}>
-      <span>{field.label} <small>{field.status==='Partial'?'Needs confirmation':field.status}</small></span>
-      <b>{field.status==='Not applicable'?'Skipped':(field.weight*field.value)+' / '+field.weight}</b>
-    </div>)}
-  </div>;
-}
-
-type Navigate = (step:Step)=>void;
-
-export function RemainingDetails({draft,navigate,edit}:{draft:Draft;navigate:Navigate;edit:(row?:Row,name?:string)=>void}){
-  const open = draft.fields.filter(field=>field.status==='Partial'||field.status==='Missing');
-  return <>
-    <h2>What’s left to confirm</h2>
-    <p>{open.length?'You can fill in the gaps now or share a draft and come back later.':'All topics have been checked. Review any remaining decisions before you approve the brief.'}</p>
-    {open.map(field=>{
-      const needsReview = field.name==='Acceptance criteria' && draft.criteria.some(c=>c.state!=='Reviewed');
-      const rows = draft.rows.filter(row=>row.field===field.name && row.status!=='Excluded');
-      function reviewTopic(){
-        if(needsReview)navigate('Approve');
-        else if(rows.length>1)navigate('Review');
-        else edit(rows[0],field.name);
-      }
-      return <button className="item" key={field.name} onClick={reviewTopic}>
-        {field.label}
-        <small>{needsReview?'Check expected results':rows.length?'Check details':'Add missing details'} →</small>
-      </button>;
-    })}
-    {!!draft.blockers.length && <section>
-      <h3>Before you can approve</h3>
-      <ul>{draft.blockers.map(item=><li key={item}>{item}</li>)}</ul>
-      <button onClick={()=>navigate('Approve')}>Review these items →</button>
-    </section>}
-    <section><h3>How we calculate your score</h3><ScoreDetails draft={draft}/></section>
-  </>;
-}
-
 type Props = {
-  draft:Draft;
+  draft:Draft|null;
   current:Step;
   exported:boolean;
   showGuide:boolean;
-  navigate:Navigate;
+  navigate:(step:Step)=>void;
 };
 
 export function Progress({draft,current,exported,navigate,showGuide}:Props){
   const [expanded,setExpanded] = useState(false);
-  const position = steps.indexOf(current);
-  const next = steps[position+1];
-  const done = completedSteps(draft,exported);
-  const completed = steps.filter(step=>done[step]).length;
-  function goTo(step:Step){
-    setExpanded(false);
-    navigate(step);
-  }
+  const next = steps[steps.indexOf(current)+1];
+  const guidance:Record<Step,string> = {
+    Describe:'Read your original request.',
+    Review:'Check the details and correct anything we missed.',
+    Clarify:'Answer one question at a time or save it for later.',
+    Design:'Choose a style, customise each page and save your choices.',
+    Estimate:'Set priorities and check your cost and time estimates.',
+    Approve:'Check the requirements before approving this revision.',
+    Export:'Copy your brief or download a PDF to share.'
+  };
+  const done = draft && completedSteps(draft,exported);
   return <div className="progress">
     <div className="progress-title">
       <div>
-        <h1>Project brief</h1>
-        <small>Step {position+1} of {steps.length}<span> · {stepLabels[current]}</span></small>
+        {draft && <h1>Project brief</h1>}
+        <small>Step {steps.indexOf(current)+1} of {steps.length} · {current}</small>
       </div>
-      <button className="score-toggle" aria-expanded={expanded} aria-controls="score-details"
+      {draft && <button className="score-toggle" aria-expanded={expanded} aria-controls="score-details"
         onClick={()=>setExpanded(!expanded)}>
-        <span>Brief score</span> <strong>{draft.score === null ? 'Unscored' : draft.score+'%'}</strong>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
-      </button>
+        Project completeness <strong>{draft.score === null ? 'Unscored' : draft.score+'%'}</strong>
+        <span aria-hidden="true">⌄</span>
+      </button>}
     </div>
-    <div id="score-details" hidden={!expanded}><ScoreDetails draft={draft}/></div>
+    {draft && <div id="score-details" hidden={!expanded}>
+      <p>Each topic has a weight. Partial details count for half, complete details count in full, and topics that don’t apply are left out.</p>
+      {draft.fields.map(field=><div className="line" key={field.name}>
+        <span>{fieldLabel(field.name)} <small>{field.status}</small></span>
+        <b>{field.status==='Not applicable'?'Excluded from score':(field.weight*field.value)+' / '+field.weight}</b>
+      </div>)}
+    </div>}
     <nav className="steps" aria-label="Project steps">
       <ol>
         {steps.map((step,index)=>{
-          const complete = done[step];
-          return <li key={step} data-complete={complete}>
+          const complete = done?.[step];
+          return <li key={step}>
             <button type="button" aria-current={current===step?'step':undefined}
-              aria-controls="workspace-panel"
+              aria-controls={draft?'workspace-panel':undefined}
               aria-description={complete?'Complete':undefined}
-              onClick={()=>goTo(step)}>
-              <span aria-hidden="true" className="step-marker">
-                {complete?<svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                  <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>:index+1}
-              </span>
-              <span>{stepLabels[step]}</span>
+              disabled={!draft} onClick={()=>{setExpanded(false);navigate(step)}}>
+              <span aria-hidden="true" className="step-marker">{complete?'✓':index+1}</span>
+              {step}
             </button>
           </li>;
         })}
       </ol>
     </nav>
-    <div className="guide">
-      <div>
-        <small role="status">{completed} of {steps.length} steps complete</small>
-        {showGuide && <div>{guidance[current]}</div>}
-      </div>
-      {showGuide && next && <button className="primary" onClick={()=>goTo(next)}>Next · {stepLabels[next]} →</button>}
-    </div>
+    {draft && showGuide && <div className="guide">
+      <span>{guidance[current]}</span>
+      {next && <button className="primary" onClick={()=>navigate(next)}>Next · {next} →</button>}
+    </div>}
   </div>;
 }
