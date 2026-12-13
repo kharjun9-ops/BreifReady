@@ -87,7 +87,15 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
         <legend>Page designs</legend>
         <Slides draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
       </fieldset>
-      <details open={!direction.slides?.length}><summary>Optional references and design notes</summary>
+      <fieldset className="visual-section" disabled={blocked}>
+        <legend>Have a different look in mind?</legend>
+        <label htmlFor="own-idea">Your slide idea</label>
+        <textarea id="own-idea" rows={3} maxLength={600} value={direction.attributes.Imagery??''}
+          placeholder="For example, use my product photo on the left and a handwritten headline on the right."
+          onChange={e=>update('attributes',{...direction.attributes,Imagery:e.target.value})}/>
+        <small>You can skip the five styles. Describe your idea here or attach a slide screenshot or a link below. Only confirmed details enter the brief.</small>
+      </fieldset>
+      <details open={!direction.slides?.length}><summary>Upload a slide, add a link or refine the design</summary>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Style references</legend>
         <div className="reference-grid">
@@ -148,7 +156,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
         </select>
         <p>What specifically should the team use from the references?</p>
         <div className="attribute-list">
-          {catalogue.attributes.map(attribute=><label key={attribute}>{attribute} detail
+          {catalogue.attributes.filter(a=>a!=='Imagery').map(attribute=><label key={attribute}>{attribute} detail
             <input type="text" value={direction.attributes[attribute]??''} maxLength={600}
               onChange={e=>update('attributes',{...direction.attributes,[attribute]:e.target.value})}/></label>)}
         </div>
