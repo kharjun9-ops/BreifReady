@@ -1,4 +1,5 @@
 """Build a fixed first-page executive summary and a flowing revision appendix."""
+from datetime import datetime
 from functools import lru_cache
 from html import escape
 from io import BytesIO
@@ -68,10 +69,10 @@ def scope_lines(rows):
 
 def estimate_metrics(estimate):
     if not estimate:
-        return [("Effort", "To be confirmed"), ("Cost", "To be confirmed"), ("Duration", "To be confirmed")]
-    return [("Effort", range_text(estimate["effort"], "hours")),
+        return [("Work", "To be confirmed"), ("Cost", "To be confirmed"), ("Time to finish", "To be confirmed")]
+    return [("Work", range_text(estimate["effort"], "hours")),
             ("Cost", range_text(estimate["cost"], estimate["assumptions"]["currency"])),
-            ("Duration", range_text(estimate["duration"], "elapsed weeks"))]
+            ("Time to finish", range_text(estimate["duration"], "weeks"))]
 
 
 def executive(state, handoff, estimate, appendix):
@@ -89,53 +90,57 @@ def executive(state, handoff, estimate, appendix):
     ]))
     content = [
         paragraph("Project brief", "title"),
-        paragraph(f"{'APPROVED' if current else 'DRAFT'}  /  REVISION {revision}", "meta"),
+        paragraph(f"{'APPROVED' if current else 'DRAFT'}  /  VERSION {revision}", "meta"),
     ]
     if current:
-        content.append(paragraph("Approved " + handoff["approved_at"], "note"))
+        approved_at = datetime.fromisoformat(handoff["approved_at"])
+        content.append(paragraph(approved_at.strftime("Approved on %d %B %Y at %H:%M %Z"), "note"))
     objective = next((r["quote"] for r in handoff["rows"] if r["status"]=="Confirmed" and r["field"]=="Objective"), "")
     if objective:
         content.append(paragraph(shortened(objective, 140)))
-    content.append(paragraph("Confirmed scope", "head"))
+    content.append(paragraph("What’s included", "head"))
     content.extend(paragraph("- "+shortened(line, 120)) for line in scope[:4])
     if not scope:
         content.append(paragraph("To be confirmed"))
     if len(scope) > 4:
-        content.append(paragraph(f"{len(scope)-4} additional scope items in the full handoff.", "note"))
-    content.extend([paragraph("Indicative cost and time", "head"), table, Spacer(1, 6)])
+        content.append(paragraph(f"{len(scope)-4} more items in the full brief.", "note"))
+    content.extend([paragraph("Estimated cost and time", "head"), table, Spacer(1, 6)])
     if estimate:
-        content.append(paragraph(
-            f"{estimate['status'].capitalize()} estimate. Model {estimate['model']}, "
-            f"assumptions version {estimate['assumptions_version']}. Planning ranges only.", "note"))
+        caution = {
+            "partial": "These totals leave out items that still need a time estimate.",
+            "conditional": "Some details are still open and could change these estimates.",
+            "unavailable": "Add hours for confirmed work to get an estimate.",
+        }.get(estimate["status"], "Check these estimates with your developer before agreeing on a price or date.")
+        content.append(paragraph(caution, "note"))
         for field, title in [("budget", "Client budget"), ("deadline", "Requested deadline")]:
             if estimate["client"][field]:
                 content.append(paragraph(title+": "+shortened(" / ".join(estimate["client"][field]), 100), "note"))
     else:
-        content.append(paragraph("This approved revision has no recorded estimate.", "note"))
+        content.append(paragraph("This approved version has no recorded estimate.", "note"))
     blockers = state["blockers"]
-    content.append(paragraph("Open decisions", "head"))
+    content.append(paragraph("What’s left to confirm", "head"))
     if blockers:
-        content.append(paragraph(f"{len(blockers)} blocking decision(s) remain."))
+        content.append(paragraph(f"Items to check before approval — {len(blockers)}"))
         content.extend(paragraph("- "+shortened(value,100), "note") for value in blockers[:4])
     else:
-        content.append(paragraph("No blocking decisions recorded. Other unresolved fields are labelled To be confirmed in the full handoff.", "note"))
-    content.append(paragraph("Full details follow in the appendix." if appendix else
-                             "Executive summary only. Export with the appendix for the full handoff.", "note"))
+        content.append(paragraph("All details required for approval are complete. The full brief lists any other topics still to confirm.", "note"))
+    content.append(paragraph("Full details follow on the next pages." if appendix else
+                             "One-page summary. Select “Include full project details” to save the full brief.", "note"))
     return content
 
 
 def estimate_detail(estimate):
     if not estimate:
-        return [paragraph("No estimate was recorded for this revision.")]
+        return [paragraph("No estimate was recorded for this version.")]
     data = estimate["assumptions"]
     currency = data["currency"]
     parts = [paragraph(line) for line in estimate_lines(estimate)]
-    rate = data["hourly_rate"] or "To be confirmed"
+    rate = f"{data['hourly_rate']} {currency}" if data["hourly_rate"] else "To be confirmed"
     capacity = data["hours_per_week"] or "To be confirmed"
     parts.extend([
-        paragraph(f"Assumptions: Hourly rate {rate} {currency}; productive hours/week {capacity}."),
-        paragraph(f"Shared setup {data['shared_setup']['low']} - {data['shared_setup']['high']} hours; testing and revision allowance {data['testing_percent']}%."),
-        paragraph(f"Known external charges {data['external_charges']} {currency}; sequencing allowance {data['sequencing_weeks']} elapsed weeks."),
+        paragraph(f"Hourly rate {rate} · Hours available per week {capacity}"),
+        paragraph(f"Setup {data['shared_setup']['low']} - {data['shared_setup']['high']} hours · Extra time for testing and changes {data['testing_percent']}%"),
+        paragraph(f"Other costs {data['external_charges']} {currency} · Waiting time {data['sequencing_weeks']} weeks"),
         paragraph(f"Start date: {data['start_date'] or 'To be confirmed'}."),
     ])
     for field in ("budget", "deadline"):
@@ -146,8 +151,9 @@ def estimate_detail(estimate):
         parts.append(paragraph(f"{item['text']} | {range_text(item['hours'], 'hours')} | "
                                f"{item['source']} | {item['complexity'].capitalize()}"))
     if estimate["excluded"]:
-        parts.append(paragraph("Excluded from effort calculations", "head"))
+        parts.append(paragraph("Left out of the estimate", "head"))
         parts.extend(paragraph("- "+r) for r in estimate["excluded"])
+    parts.append(paragraph(f"Calculation method {estimate['model']} · Settings version {estimate['assumptions_version']}", "note"))
     return parts
 
 
@@ -155,8 +161,8 @@ def visual_reference_pages(handoff, images):
     direction = handoff.get("visuals", {})
     if not direction.get("approved") or not images:
         return []
-    parts = [paragraph("Visual references", "head"),
-             paragraph("Approved design details are recorded in the brief. These images are references for inspiration.", "note")]
+    parts = [paragraph("Design examples", "head"),
+             paragraph("The brief lists the design details you approved. These images are examples.", "note")]
     for label, raw in images:
         width, height = ImageReader(BytesIO(raw)).getSize()
         scale = min(240 / width, 130 / height)
@@ -175,7 +181,7 @@ def footer(canvas, doc):
     canvas.drawRightString(A4[0]-48, A4[1]-38, "Team TechChase")
     canvas.setStrokeColor(BORDER)
     canvas.line(48, 39, A4[0]-48, 39)
-    canvas.drawString(48, 27, "Project discovery handoff")
+    canvas.drawString(48, 27, "Project brief")
     canvas.drawRightString(A4[0]-48, 27, str(doc.page))
 
 
@@ -185,25 +191,29 @@ def build_pdf(state, appendix, images):
     estimate = handoff.get("estimate")
     content = executive(state, handoff, estimate, appendix)
     if appendix:
-        content.extend([PageBreak(), paragraph("Detailed handoff", "title"),
+        content.extend([PageBreak(), paragraph("Project details", "title"),
                         paragraph("Project brief", "head")])
         brief = handoff["brief"]
         if estimate:
-            brief = brief.removesuffix("\n\n" + "\n".join(estimate_lines(estimate)))
+            # Older approved briefs used a different heading for the saved estimate.
+            # Keep the approved text intact and show the figures once in the detail section.
+            body, _, ending = brief.rpartition("\n\n")
+            if ending == "\n".join(estimate_lines(estimate)) or ending.startswith("Indicative estimate ("):
+                brief = body
         content.extend(paragraph(item) for item in brief.split("\n\n"))
-        for key, title in [("checklist", "Deliverables checklist"), ("questions", "Client questions")]:
+        for key, title in [("checklist", "Project checklist"), ("questions", "Client questions")]:
             content.append(paragraph(title, "head"))
             content.extend(paragraph(line) for line in (handoff[key] or "No pending questions.").splitlines())
         if state["blockers"]:
-            content.append(paragraph("Blocking decisions", "head"))
+            content.append(paragraph("Needed for approval", "head"))
             content.extend(paragraph("- "+line) for line in state["blockers"])
         detail = estimate_detail(estimate)
-        content.append(KeepTogether([paragraph("Estimate assumptions and breakdown", "head"), *detail[:4]]))
-        content.extend(detail[4:])
+        content.append(KeepTogether([paragraph("How we calculated the estimate", "head"), *detail[:8]]))
+        content.extend(detail[8:])
         content.extend(visual_reference_pages(handoff, images))
     output = BytesIO()
     doc = SimpleDocTemplate(output, pagesize=A4, leftMargin=48, rightMargin=48, topMargin=62,
-                            bottomMargin=53, title=f"BriefReady | Revision {state['revision']}", author="BriefReady")
+                            bottomMargin=53, title=f"BriefReady | Version {state['revision']}", author="BriefReady")
     doc.build(content, onFirstPage=footer, onLaterPages=footer)
     return output.getvalue()
 

@@ -13,6 +13,9 @@ type Catalogue = {
   palettes:{id:string;name:string;colors:string[]}[];
   layouts:Record<string,string>; attributes:string[]; max_upload_bytes:number; max_uploads:number;
 };
+const attributeLabels:Record<string,string> = {
+  Typography:'Fonts and text', Palette:'Colors', Imagery:'Photos and images', Motion:'Animations',
+};
 type Upload = {id:string;label:string;width:number;height:number};
 
 async function request<T>(url:string,options?:RequestInit):Promise<T>{
@@ -79,17 +82,17 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
 
   return <div className="visual-workspace">
     <div className="row"><h2>Choose your design</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
-    <p>Try a modern style or use your own references. Save as inspiration to resume later, or confirm to include these choices in your brief.</p>
+    <p>Start with a style or add examples you like. Save your ideas for later or confirm them for the brief.</p>
     {error&&<p className="block" role="alert">{error}</p>}
-    {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Retry reference library':'Loading references…'}</button>:
+    {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Try loading examples again':'Loading examples…'}</button>:
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Page designs</legend>
         <Slides draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
       </fieldset>
-      <details open={!direction.slides?.length}><summary>Optional references and design notes</summary>
+      <details open={!direction.slides?.length}><summary>More examples and design notes</summary>
       <fieldset className="visual-section" disabled={blocked}>
-        <legend>Style references</legend>
+        <legend>Style examples</legend>
         <div className="reference-grid">
           {catalogue.assets.map(asset=><label className="reference-card" key={asset.id}>
             <img src={'/references/'+asset.id+'.png'} alt={asset.description} width={640} height={380}/>
@@ -99,9 +102,9 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
         </div>
       </fieldset>
       <fieldset className="visual-section" disabled={blocked}>
-        <legend>Client references</legend>
+        <legend>Your examples</legend>
         <small id="file-limits">PNG, JPEG, or WebP. Up to {catalogue.max_uploads} still images, 4 MB each. Attach screenshots you have permission to share.</small>
-        <label htmlFor="reference-upload">Upload reference image</label>
+        <label htmlFor="reference-upload">Upload an example image</label>
         <input id="reference-upload" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="file-limits"
           disabled={uploads.length>=catalogue.max_uploads} onChange={e=>{
             const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);
@@ -121,17 +124,17 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
             {draft.visuals.links.map(link=><a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a>)}
           </div>}
           {direction.links.map((link,i)=><div className="reference-link" key={i}>
-            <label>Reference link {i+1}<input type="url" value={link.url} maxLength={900} placeholder="https://example.com"
+            <label>Example link {i+1}<input type="url" value={link.url} maxLength={900} placeholder="https://example.com"
               onChange={e=>editLink(i,'url',e.target.value)}/></label>
-            <label>Link label {i+1}<input type="text" value={link.label} maxLength={100} onChange={e=>editLink(i,'label',e.target.value)}/></label>
+            <label>Link name {i+1}<input type="text" value={link.label} maxLength={100} onChange={e=>editLink(i,'label',e.target.value)}/></label>
             <button type="button" className="link" onClick={()=>update('links',direction.links.filter((_,index)=>index!==i))}>Remove link</button>
           </div>)}
-          <button type="button" disabled={direction.links.length>=5} onClick={()=>update('links',[...direction.links,{url:'',label:''}])}>Add reference link</button>
+          <button type="button" disabled={direction.links.length>=5} onClick={()=>update('links',[...direction.links,{url:'',label:''}])}>Add example link</button>
         </div>
       </fieldset>
       <fieldset className="visual-section" disabled={blocked}>
-        <legend>Design details to carry forward</legend>
-        <label htmlFor="visual-palette">Palette</label>
+        <legend>What should the design look like?</legend>
+        <label htmlFor="visual-palette">Color scheme</label>
         <select id="visual-palette" value={direction.palette} onChange={e=>update('palette',e.target.value)}>
           <option value="">Decide later</option>
           {catalogue.palettes.map(palette=><option key={palette.id} value={palette.id}>{palette.name}</option>)}
@@ -146,25 +149,25 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
           <option value="">Decide later</option>
           {Object.entries(catalogue.layouts).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select>
-        <p>What specifically should the team use from the references?</p>
+        <p>Which details from the examples should the team use?</p>
         <div className="attribute-list">
-          {catalogue.attributes.map(attribute=><label key={attribute}>{attribute} detail
+          {catalogue.attributes.map(attribute=><label key={attribute}>{attributeLabels[attribute]??attribute}
             <input type="text" value={direction.attributes[attribute]??''} maxLength={600}
               onChange={e=>update('attributes',{...direction.attributes,[attribute]:e.target.value})}/></label>)}
         </div>
       </fieldset></details>
       <fieldset disabled={blocked} hidden={!blockers.length}>
-        {!!blockers.length&&<div className="visual-replacements"><h3>Which open decisions does this answer?</h3>
+        {!!blockers.length&&<div className="visual-replacements"><h3>Which parts of the request does this design explain?</h3>
           {blockers.map(row=><label key={row.id}><input type="checkbox" checked={direction.replaces.includes(row.id)}
             onChange={()=>update('replaces',changedSet(direction.replaces,row.id))}/> {draft.evidence[row.id]?.context?.trim()||row.quote}</label>)}
         </div>}
       </fieldset>
       <div className="visual-save" data-dirty={dirty}>
         {dirty&&<p role="status">Your changes are ready to save.</p>}
-        <p>Reference images stay as inspiration. The brief records the details you confirm.</p>
+        <p>The images are examples. Only the details you confirm go into the brief.</p>
         <div className="actions">
           <button type="button" disabled={blocked||(!dirty&&!draft.visuals.approved)}
-            onClick={()=>{if(!draft.visuals.approved||window.confirm('Return the approved visual direction to a draft?'))void save(direction,false)}}>Save as inspiration</button>
+            onClick={()=>{if(!draft.visuals.approved||window.confirm('Change the approved design back to a draft?'))void save(direction,false)}}>Save for later</button>
           <button className="primary" disabled={blocked||!canConfirm||(!dirty&&draft.visuals.approved)}>Confirm design details</button>
         </div>
       </div>

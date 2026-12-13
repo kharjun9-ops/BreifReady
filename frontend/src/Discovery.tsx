@@ -9,7 +9,7 @@ export type Suggestion = {id:string; field:string; text:string};
 export type Change = (kind:string,key:string,text?:string,choices?:string[],complete?:boolean,inputMode?:'text'|'voice')=>Promise<void>;
 type Props = {draft:Draft; busy:boolean; change:Change};
 
-function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:boolean;change:Change;canFinish:boolean;visuals:()=>void}){
+function Answer({q,topic,row,busy,change,canFinish,visuals}:{q:Question;topic:string;row?:Row;busy:boolean;change:Change;canFinish:boolean;visuals:()=>void}){
   const [choices,setChoices]=useState<string[]>([]), [text,setText]=useState(''), [complete,setComplete]=useState(false);
   const [inputMode,setInputMode]=useState<'text'|'voice'>('text');
   const title=useRef<HTMLHeadingElement>(null);
@@ -18,7 +18,7 @@ function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:
     setChoices(selected=>q.mode==='multi'?(selected.includes(option)?selected.filter(s=>s!==option):[...selected,option]):[option]);
   }
   return <form className="answer" onSubmit={e=>{e.preventDefault();void change('answer',q.id,text,choices,complete,text.trim()?inputMode:'text')}}>
-    <small>{fieldLabel(q.field)}</small><h2 ref={title} tabIndex={-1}>{q.prompt}</h2>
+    <small>{topic}</small><h2 ref={title} tabIndex={-1}>{q.prompt}</h2>
     <SpeakQuestion text={q.prompt}/>
     {row && <blockquote>{row.quote}</blockquote>}
     {q.field==='Design'&&<button type="button" onClick={visuals}>Choose your design</button>}
@@ -41,10 +41,10 @@ function Answer({q,row,busy,change,canFinish,visuals}:{q:Question;row?:Row;busy:
 export function Grill({draft,busy,change,visuals}:Props&{visuals:()=>void}){
   const pending=draft.interview.filter(q=>!q.deferred), deferred=draft.interview.filter(q=>q.deferred);
   const next=pending[0];
-  return <><div className="grill-head"><h2>Let’s clarify your idea</h2><small>{pending.length} to answer · {deferred.length} saved for later</small></div>
-    {next?<Answer key={next.id} q={next} row={draft.rows.find(r=>r.id===next.target)} busy={busy} change={change} visuals={visuals}
+  return <><div className="grill-head"><h2>Questions about your project</h2><small>{pending.length} to answer · {deferred.length} saved for later</small></div>
+    {next?<Answer key={next.id} q={next} topic={fieldLabel(draft,next.field)} row={draft.rows.find(r=>r.id===next.target)} busy={busy} change={change} visuals={visuals}
       canFinish={next.id.startsWith('field-') && draft.rows.some(r=>r.field===next.field && r.status==='Confirmed')}/>:
-    <p>{deferred.length?'You can come back to these questions whenever you’re ready.':'You’ve answered the open questions. Choose Design to show how your project should look.'}</p>}
+    <p>{deferred.length?'You can come back to these questions whenever you’re ready.':'You’ve answered all the questions. Go to Design ideas to show how the project should look.'}</p>}
     {!!deferred.length&&<section><h3>Questions for later</h3>{deferred.map(q=><div className="deferred" key={q.id}><span>{q.prompt}<small>{q.deferred}</small></span><button disabled={busy} onClick={()=>void change('revisit',q.id)}>Revisit</button></div>)}</section>}</>
 }
 
@@ -55,12 +55,12 @@ export function Scope({draft,busy,change,edit}:{edit:(r?:Row, field?:string)=>vo
       const missing=draft.fields.filter(f=>f.status==='Missing');
       const count=status==='Suggested'?draft.suggestions.length:status==='Missing'?missing.length:rows.length;
       return <details key={status}><summary>{status}<span>{count}</span></summary>
-        {status==='Missing'?missing.map(f=><button className="item" key={f.name} onClick={()=>edit(undefined,f.name)}>{fieldLabel(f.name)} →</button>):
+        {status==='Missing'?missing.map(f=><button className="item" key={f.name} onClick={()=>edit(undefined,f.name)}>{f.label} →</button>):
         status==='Suggested'?draft.suggestions.map(s=><div className="scope-item" key={s.id}><p>{s.text}</p><div className="actions">
         <button disabled={busy} onClick={()=>void change('accept',s.id)}>Accept suggestion</button><button disabled={busy} onClick={()=>void change('reject',s.id)}>Reject</button></div></div>):
-        rows.map(r=><div className="scope-item" key={r.id}><small>{fieldLabel(r.field)}</small><p>{r.quote}</p>
+        rows.map(r=><div className="scope-item" key={r.id}><small>{fieldLabel(draft,r.field)}</small><p>{r.quote}</p>
         {r.visual?<button disabled={busy} onClick={()=>edit(r)}>Edit design details</button>:
-        <div className="actions"><button disabled={busy} onClick={()=>edit(r)}>Edit</button><button disabled={busy} onClick={()=>{if(window.confirm('Remove this item from the project scope?'))void change('remove',r.id)}}>Remove</button></div>}</div>)}
+        <div className="actions"><button disabled={busy} onClick={()=>edit(r)}>Edit</button><button disabled={busy} onClick={()=>{if(window.confirm('Remove this item from the project?'))void change('remove',r.id)}}>Remove</button></div>}</div>)}
         {!count&&<p>No items</p>}</details>
     })}</section>
 }
@@ -94,9 +94,9 @@ export function Scratchpad(){
     function warn(e:BeforeUnloadEvent){if(note!==saved){e.preventDefault();e.returnValue=''}}
     window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn);
   },[note,saved]);
-  return <details className="notes"><summary>Scratchpad</summary><label htmlFor="notes">Private draft notes</label>
+  return <details className="notes"><summary>My notes</summary><label htmlFor="notes">Private draft notes</label>
     <textarea id="notes" disabled={version<0} maxLength={12000} value={note} onChange={e=>setNote(e.target.value)} rows={3}/>
-    <small role="status">{error||(version<0?'Loading…':note===saved?'Saved separately from scope':'Saving…')}</small>
+    <small role="status">{error||(version<0?'Loading…':note===saved?'Saved privately and left out of the brief':'Saving…')}</small>
     {error&&<button onClick={()=>{setError('');setRetry(i=>i+1)}}>Retry</button>}</details>
 }
 

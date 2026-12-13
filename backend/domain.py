@@ -5,17 +5,27 @@ from .validation import check_evidence, clauses, criteria, effective_rows, valid
 from .visuals import reference_summary, superseded, visual_view
 from .estimates import calculate, estimate_lines
 
+# Keep stored topic names stable. Display the same labels in the workspace and the brief.
+TOPIC_LABELS = {
+    "Objective": "Project goal",
+    "Audience": "Who it’s for",
+    "Deliverables": "What you’ll receive",
+    "Content ownership": "Who provides the content",
+    "Technical constraints": "Tools and systems to use",
+    "Acceptance criteria": "How we’ll know it’s complete",
+}
+
 # Field, weight, follow-up, conservative evidence vocabulary
 FIELDS = [
-    ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
+    ("Objective", 10, "What should this project help you do?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "Which functions must the first release support?", r"\b(?:login|log in|sign in|payments?|booking|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
-    ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
-    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Features", 20, "What should people be able to do at launch?", r"\b(?:login|log in|sign in|payments?|booking|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Deliverables", 15, "Which pages, files or finished products do you need?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
+    ("Design", 5, "What should the project look like?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
     ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by|ASAP|quickly|soon|weeks?|months?)\b"),
     ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
-    ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
+    ("Technical constraints", 5, "Does the team need to use any particular tools or work with an existing system?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
     ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
 ]
 VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
@@ -77,44 +87,45 @@ def report(project):
     confirmed_criteria = [c for c in checks if c["state"] == "Reviewed"]
     fields = []
     for name, weight, question, _ in FIELDS:
+        label = TOPIC_LABELS.get(name, name)
         reason = project.get("not_applicable", {}).get(name)
         if reason and not (name == "Acceptance criteria" and checks):
-            fields.append(dict(name=name, weight=weight, value=0, status="Not applicable", question="", reason=reason))
+            fields.append(dict(name=name, label=label, weight=weight, value=0, status="Not applicable", question="", reason=reason))
             continue
         matches = [r for r in rows if r["field"] == name]
         complete = name in project["reviewed"] and any(r["status"] == "Confirmed" for r in matches)
         value = 1 if complete and all(r["status"] == "Confirmed" for r in matches) else .5 if matches else 0
         if name == "Acceptance criteria" and confirmed_criteria and not matches:
             value = 1 if len(confirmed_criteria) == len(checks) else .5
-        fields.append(dict(name=name, weight=weight, value=value, question=question,
+        fields.append(dict(name=name, label=label, weight=weight, value=value, question=question,
                            status="Complete" if value == 1 else "Partial" if value else "Missing"))
     applicable = [f for f in fields if f["status"] != "Not applicable"]
     gaps = sorted((f for f in applicable if f["value"] < 1), key=lambda f: -f["weight"])
     brief = []
     checklist = []
     pending_fields = []
-    for f in fields + [dict(name="Other")]:
+    for f in fields + [dict(name="Other", label="Other")]:
         confirmed = list(dict.fromkeys(r["quote"] for r in rows if r["field"] == f["name"] and r["status"] == "Confirmed"))
         if f["name"] == "Acceptance criteria":
             confirmed.extend(c["text"] for c in confirmed_criteria)
         if f.get("status") == "Not applicable":
-            brief.append(f["name"] + ": Not applicable — " + f["reason"])
+            brief.append(f["label"] + ": Not applicable — " + f["reason"])
         elif f["name"] != "Other" or confirmed:
-            brief.append(f["name"] + ": " + (" ".join(confirmed) or ABSENT))
+            brief.append(f["label"] + ": " + (" ".join(confirmed) or ABSENT))
         if f["name"] in ("Features", "Deliverables"):
             checklist.extend(confirmed)
         if f.get("status") == "Partial":
-            pending_fields.append(f["name"])
-    blockers = [f["name"] for f in gaps if f["name"] in ("Objective","Features","Deliverables")]
+            pending_fields.append(f["label"])
+    blockers = [f["label"] for f in gaps if f["name"] in ("Objective","Features","Deliverables")]
     total = sum(f["weight"] for f in applicable)
     score = round(100 * sum(f["weight"]*f["value"] for f in applicable)/total, 1) if total else None
     interview = questions(project, gaps)
     ordered = sorted(interview, key=lambda q: bool(q["deferred"]))
     blockers.extend(dict.fromkeys(i["title"] for i in review if i["critical"] and not i["resolved"]))
     if not checklist:
-        blockers.append("Confirm at least one feature or deliverable")
+        blockers.append("Confirm at least one feature or item to build")
     if len(confirmed_criteria) != len(checks):
-        blockers.append("Acceptance criteria review")
+        blockers.append("Check how each feature should work")
     for row in project["rows"]:
         if row["status"] == "Excluded":
             brief.append("Excluded: "+row["quote"])
@@ -125,7 +136,7 @@ def report(project):
             brief.append(item["title"]+": "+item["resolved"]["text"])
     brief.extend(reference_summary(project))
     if pending_fields:
-        brief.append("Open decisions (To be confirmed): "+", ".join(pending_fields))
+        brief.append("Still to be confirmed: "+", ".join(pending_fields))
     prompts = [
         (q["id"], q["prompt"] + (" ["+next(r["quote"] for r in rows if r["id"]==q["target"])+"]" if q["target"] else ""))
         for q in ordered

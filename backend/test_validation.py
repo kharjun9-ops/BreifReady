@@ -93,8 +93,8 @@ def test_approval_snapshot_and_stale_revision(client):
     for field in ("Objective", "Features", "Deliverables"):
         state = mutation(client, state, "scope", dict(kind="finish-field", key="field-" + field))
     criterion = state["criteria"][0]
-    assert "Valid credentials" not in state["brief"]
-    assert "valid credentials" in criterion["text"]
+    assert "right account details" in criterion["text"]
+    assert criterion["text"] not in state["brief"]
     mutation(client, state, "review", approve, expected=422)
     state = mutation(client, state, "review", dict(kind="criterion", key=criterion["row"], text=criterion["text"]))
     mutation(client, state, "review", dict(kind="approve", reviewed=False), expected=422)

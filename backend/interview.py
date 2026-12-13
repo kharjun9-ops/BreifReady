@@ -23,11 +23,25 @@ OPTIONS = {
     "Features": ["Contact form", "Search", "Booking", "Customer login", "Online payments"],
     "Deliverables": ["Landing page", "Multi-page website", "Online store", "Design files"],
     "Design": ["Modern Minimal", "Modern Luxury", "Modern Tech", "Modern Corporate", "Modern Creative"],
-    "Budget": ["Fixed cap", "Flexible range", "Request a cost estimate first"],
+    "Budget": ["Fixed spending limit", "Flexible range", "Request a cost estimate first"],
     "Audience": ["New customers", "Returning customers", "Business buyers", "Internal team"],
     "Deadline": ["Within two weeks", "Within a month", "Flexible launch date"],
-    "Technical constraints": ["Use existing hosting", "Team recommends platform", "Use existing CMS"],
+    "Technical constraints": ["Use existing hosting", "Let the team suggest a platform", "Keep the current content management system"],
     "Acceptance criteria": ["Client walkthrough", "User testing", "Agreed checklist review"],
+}
+
+
+FOLLOW_UPS = {
+    "Objective": "Is there another goal you want to achieve?",
+    "Features": "What other features do you need?",
+    "Deliverables": "Do you need any other pages, files or finished work?",
+    "Audience": "Who else will use it?",
+    "Budget": "Is there anything else we should know about the budget?",
+    "Deadline": "Are there other dates we need to plan around?",
+    "Design": "Are there other design details you want to include?",
+    "Content ownership": "Who else will provide or approve the content?",
+    "Technical constraints": "Are there any other tools or systems we need to use?",
+    "Acceptance criteria": "What else should the team check before you accept the work?",
 }
 
 
@@ -52,12 +66,12 @@ def questions(project, gaps):
                 if queue and queue[0]["id"] == "payment-required" and row["id"] == queue[0]["target"]:
                     continue
                 queue.append(question("clarify-"+row["id"], field,
-                                      "What should the brief record for this "+field.lower()+" decision?",
+                                      "What should the brief say about this detail?",
                                       target=row["id"]))
         elif not any(r.get("question") == "field-"+field for r in rows):
             prompt = gap["question"]
             if gap["status"] == "Partial":
-                prompt = "What else, if anything, should be recorded for "+field.lower()+"?"
+                prompt = FOLLOW_UPS.get(field, prompt)
             queue.append(question("field-"+field, field, prompt))
     for q in queue:
         field = q["field"]
@@ -72,9 +86,9 @@ def questions(project, gaps):
             options = ["Appointment booking", "Table reservation", "Class booking", "Room booking"]
         elif field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
             q["prompt"] = "What should the redesign improve most?"
-            options = ["Refresh the visual identity", "Improve mobile usability", "Simplify navigation", "Increase enquiries"]
+            options = ["Update the look and feel", "Make it easier to use on phones", "Simplify navigation", "Increase enquiries"]
         elif field == "Budget" and known:
-            q["prompt"] = "How should we treat the stated budget?"
+            q["prompt"] = "Is the budget fixed or flexible?"
         elif field == "Deliverables" and re.search(r"pages?|website", known, re.I):
             options = ["Home page", "About page", "Services page", "Gallery page", "Contact page"]
         q.update(mode="multi" if field in ("Features", "Deliverables", "Audience") else "single",
@@ -100,11 +114,11 @@ def apply_action(project, action, state):
     if kind in ("answer","defer","revisit","finish-field"):
         q = next((q for q in state["interview"] if q["id"] == key), None)
         if not q:
-            raise ValueError("This question has changed. Review the current interview.")
+            raise ValueError("This question changed. Please check the latest questions.")
         deferred = project.setdefault("deferred", {})
         if kind == "defer":
             if text not in ("Skip","Not sure","Decide later"):
-                raise ValueError("Choose a deferral reason.")
+                raise ValueError("Choose why you want to leave this for later.")
             deferred[key] = text
             return
         deferred.pop(key, None)
@@ -113,7 +127,7 @@ def apply_action(project, action, state):
         if kind == "finish-field":
             matches = [r for r in active_rows(project) if r["field"] == q["field"]]
             if not key.startswith("field-") or not matches or any(r["status"] != "Confirmed" for r in matches):
-                raise ValueError("Review the individual requirements before completing this field.")
+                raise ValueError("Check each detail before marking this topic complete.")
             project["reviewed"].append(q["field"])
             project["sources"].append(dict(id=uuid.uuid4().hex, type="field review",
                                            text="Confirmed existing scope for "+q["field"]))
@@ -148,7 +162,7 @@ def apply_action(project, action, state):
             new.update(status="Excluded", priority="Won't have")
     elif kind in ("priority","remove"):
         if not row:
-            raise ValueError("Unknown scope item.")
+            raise ValueError("This item is no longer in the project.")
         if kind == "remove":
             rows.remove(row)
         else:

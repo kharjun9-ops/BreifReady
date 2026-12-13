@@ -14,4 +14,14 @@
   .workspace>aside{grid-column:1;grid-row:2}
   .intro h1{font-size:clamp(2.55rem,10vw,3.8rem)}
 }
-.guide{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#e1ece4;padding:18px;border-radius:12px;margin:14px 0}
+#source-panel .block { margin: 14px 0 8px; }
+#source-panel .block ul { margin: 4px 0; padding-left: 18px; }
+@media(max-width:760px) {
+  .workspace-header { height: 56px; }
+  .notice { min-height: 16px; font-size: .82rem; padding: 4px 0; }
+  .workspace { margin-top: 14px; }
+  .intake { margin-top: 16px; gap: 8px; }
+  .intake textarea#original { height: 9rem; }
+  .intake .row { margin: 0; }
+  .intake .voice-control { margin: 10px 0; padding-top: 4px; }
+}

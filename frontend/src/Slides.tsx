@@ -7,9 +7,9 @@ export type Slide = {
   ink:string; background:string; accent:string;
 };
 const presets = [
-  ['Minimal','Quiet type and generous space','system-ui','#faf9f4','#203932','#27836d'],
-  ['Luxury','Editorial serif and muted gold','Georgia','#211e20','#fff6e2','#deb776'],
-  ['Tech','Dark grid with electric accents','monospace','#101936','#edf5ff','#57e1ff'],
+  ['Minimal','Simple text and lots of space','system-ui','#faf9f4','#203932','#27836d'],
+  ['Luxury','Classic fonts and soft gold','Georgia','#211e20','#fff6e2','#deb776'],
+  ['Tech','Dark background and bright details','monospace','#101936','#edf5ff','#57e1ff'],
   ['Corporate','Structured sections in cool blue','Arial','#edf4ff','#152b4c','#205bb9'],
   ['Creative','Bold color and playful shapes','Verdana','#fff1be','#331949','#af277f'],
 ].map(([theme,description,font,background,ink,accent])=>({
@@ -45,7 +45,7 @@ export function Slides({draft,pages,change}:{draft:Draft;pages:Slide[];change:(p
   }
   return <div className="studio">
     <h3>Modern styles</h3>
-    <p>{page?'Switching styles resets the current page’s appearance.':'Pick a starting style for all pages. Names and sample content are suggestions.'}</p>
+    <p>{page?'Choosing another style replaces this page’s design.':'Pick a starting style for all pages. Names and sample content are suggestions.'}</p>
     <div className="presets">{presets.map(({description,style},i)=>
       <button type="button" key={style.theme} aria-pressed={page?.theme===style.theme} onClick={()=>choose(style)}>
         <span style={{background:style.background,color:style.ink,fontFamily:style.font}}>Aa <i style={{background:style.accent}}/></span>
