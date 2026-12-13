@@ -129,7 +129,7 @@ function App(){
       <div role={failure?'alert':'status'}>{notice}</div>
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
-    {ready && <Progress key={draft?'draft':'intake'} draft={draft} current={draft?step:'Describe'}
+    {ready && draft && <Progress draft={draft} current={step}
       showGuide={!editing && !busy} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
