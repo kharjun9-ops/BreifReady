@@ -9,6 +9,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   await page.locator('aside summary').filter({hasText:'Confirmed'}).click();
   await expect(page.locator('aside select')).toHaveCount(0);
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await page.getByText('Developer settings and priorities').click();
   await expect(page.getByRole('combobox',{name:/^Priority for/})).toHaveCount(2);
   const feature=page.getByRole('combobox',{name:/^Priority for Features:/});
   const deliverable=page.getByRole('combobox',{name:/^Priority for Deliverables:/});
@@ -28,6 +29,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   await expect(page.locator('.estimate-metrics')).toContainText(/10,000.*15,000/);
   await page.reload();
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await page.getByText('Developer settings and priorities').click();
   await expect(deliverable).toHaveValue('Must have');
   await expect(feature).toHaveValue("Won't have");
   await feature.selectOption('Should have');
@@ -48,6 +50,7 @@ test('save an estimate and download the current draft as a PDF',async({page},tes
   await page.getByRole('button',{name:'Confirm design details'}).click();
   await expect(page.getByText('Design approved',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await page.getByText('Developer settings and priorities').click();
   await page.getByLabel('Hourly rate',{exact:true}).fill('500');
   await page.getByLabel('Productive hours per week',{exact:true}).fill('20');
   await page.getByLabel('Known external charges',{exact:true}).fill('2000');
@@ -73,3 +76,26 @@ test('save an estimate and download the current draft as a PDF',async({page},tes
   expect(readFileSync(file).subarray(0,5).toString()).toBe('%PDF-');
 });
 
+
+test('feature choices immediately update the client summary and saved scope',async({page},info)=>{
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Create a website.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  const estimate=page.getByRole('button',{name:'Estimate',exact:true});
+  await estimate.click();
+  await expect(page.getByLabel('Hourly rate',{exact:true})).toBeHidden();
+  const card=page.locator('.price-card');
+  await expect(card).toContainText('₹4,000 – ₹7,000');
+  const login=page.getByRole('checkbox',{name:'Customer login'});
+  await login.check();
+  await expect(card).toContainText('₹7,000 – ₹13,000');
+  await expect(card).toContainText('2.8 – 5.2 working days');
+  await page.screenshot({path:info.outputPath('client-summary.png')});
+  await page.reload();
+  await estimate.click();
+  await expect(login).toBeChecked();
+  await login.uncheck();
+  await expect(card).toContainText('₹4,000 – ₹7,000');
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  await expect(page.locator('pre').nth(1)).not.toContainText('Customer login');
+});

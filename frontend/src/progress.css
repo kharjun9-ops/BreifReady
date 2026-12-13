@@ -85,3 +85,6 @@
   .steps li:nth-child(5)::before { display: none; }
   .steps button { font-size: .82rem; gap: 4px; }
 }
+
+.step-marker {position:relative}
+.done-tick {position:absolute;right:-7px;bottom:-3px;background:#20563f;color:white;border:1px solid white;border-radius:50%;font-size:11px;line-height:16px;width:18px}

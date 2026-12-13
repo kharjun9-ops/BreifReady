@@ -27,6 +27,8 @@ CATALOGUE = [
     (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),
     (r"\b(?:online payments?|payment gateway|accept payments?)\b", "Online payments", 12, 24),
     (r"\b(?:booking|book an? (?:appointment|slot))\b", "Booking", 10, 20),
+    (r"\bcontact form\b", "Contact form", 3, 6),
+    (r"\blive chat\b", "Live chat", 4, 8),
     (r"\bsearch\b", "Search", 5, 10),
     (r"\bdashboard\b", "Dashboard", 8, 18),
     (r"\b(?:file uploads?|upload (?:files|images))\b", "File uploads", 6, 12),
@@ -170,24 +172,80 @@ def item_estimate(row, saved):
                 source=source, hours=rounded(bounds, DEC("0.1"))), bounds
 
 
+# Choices are suggestions only until explicitly selected in Estimate.
+EXTRAS = {
+    "login": ("Customer login", r"login|log in|sign[ -]?in|registration|accounts?"),
+    "booking": ("Online booking", r"book(?:ing)?s?|reservations?|appointments?"),
+    "payments": ("Online payments", r"payments?|checkout"),
+    "chat": ("Live chat", r"chat|chatbot"),
+}
+
+
+def feature_options(project):
+    rows = project["rows"]
+    if "Features" in project.get("not_applicable", {}):
+        return []
+    scope = estimate_items(rows)
+    website = any(re.search(r"\b(?:web\s*site|web app|site|landing page)\b", r["quote"], re.I)
+                  for r in scope)
+    options = []
+    for key, (label, pattern) in EXTRAS.items():
+        selected = next((r for r in scope if r.get("extra") == key), None)
+        # Keep existing decisions, including exclusions and unresolved requests, in Review.
+        if not selected and (not website or any(re.search(r"\b(?:" + pattern + r")\b", r["quote"], re.I)
+                                                for r in rows)):
+            continue
+        options.append(dict(key=key, label=label, selected=selected["id"] if selected else None))
+    return options
+
+
+def client_view(project, config, breakdown, known, effort):
+    # An illustrative preview never supplies a rate to the saved estimate or PDF.
+    sample = not project.get("estimate_inputs") and not config.hourly_rate and not config.hours_per_week
+    rate = DEC("500") if sample else config.hourly_rate
+    capacity = DEC("25") if sample else config.hours_per_week
+
+    def price(hours, total=False):
+        if hours is None:
+            return dict(cost=None, days=None)
+        cost = [h * rate + (config.external_charges if total else 0) for h in hours] if rate else None
+        days = [(h / capacity + (config.sequencing_weeks if total else 0)) * 5 for h in hours] if capacity else None
+        return dict(cost=rounded(cost, DEC("1")), days=rounded(days, DEC("0.1")))
+
+    def contribution(bounds):
+        return price([h * (1 + config.testing_percent / 100) for h in bounds] if bounds else None)
+
+    items = {item["id"]: contribution(known.get(item["id"])) for item in breakdown}
+    options = feature_options(project)
+    for option in options:
+        if option["selected"]:
+            option.update(items[option["selected"]])
+        else:
+            candidate = dict(id=option["key"], field="Features", quote=option["label"])
+            option.update(contribution(item_estimate(candidate, {})[1]))
+    selected = [known[o["selected"]] for o in options if o["selected"] in known]
+    extras = contribution([sum(pair[i] for pair in selected) for i in range(2)]) if selected else None
+    return dict(sample=sample, options=options, items=items, extras=extras, **price(effort, total=True))
+
+
 def calculate(project, findings, blockers):
     stored = project.get("estimate_inputs", {})
     config = Assumptions.model_validate(stored.get("assumptions", {}))
     rows = estimate_items(project["rows"])
-    unknown, breakdown, known = [], [], []
+    unknown, breakdown, known = [], [], {}
     for row in rows:
         item, bounds = item_estimate(row, stored.get("items", {}).get(row["id"], {}))
         breakdown.append(item)
         if bounds is None:
             unknown.append(row["id"])
         else:
-            known.append(bounds)
+            known[row["id"]] = bounds
 
     effort = None
     if known:
         setup = (config.shared_setup.low, config.shared_setup.high)
         allowance = DEC(1) + config.testing_percent / 100
-        effort = tuple((sum(item[i] for item in known) + setup[i]) * allowance for i in range(2))
+        effort = tuple((sum(item[i] for item in known.values()) + setup[i]) * allowance for i in range(2))
     cost = tuple(hours * config.hourly_rate + config.external_charges for hours in effort) if effort and config.hourly_rate else None
     duration = tuple(hours / config.hours_per_week + config.sequencing_weeks for hours in effort) if effort and config.hours_per_week else None
 
@@ -220,7 +278,8 @@ def calculate(project, findings, blockers):
         comparison["deadline"] = ("Estimated finish falls after the requested deadline" if duration[0] * 7 > days else
                                   "Estimated range fits the requested deadline" if duration[1] * 7 <= days else "The upper duration may miss the requested deadline")
     excluded = list(dict.fromkeys(r["quote"] for r in project["rows"] if r["status"] == "Excluded"))
-    return dict(model=MODEL, revision=project.get("revision", 0), assumptions_version=stored.get("version", 0),
+    return dict(preview=client_view(project, config, breakdown, known, effort),
+                model=MODEL, revision=project.get("revision", 0), assumptions_version=stored.get("version", 0),
                 assumptions=config.model_dump(mode="json"), items=breakdown, warnings=warnings,
                 effort=rounded(effort, DEC("0.1")), cost=rounded(cost, DEC("1")), duration=rounded(duration, DEC("0.1")),
                 client=client, comparison=comparison, excluded=excluded,

@@ -5,7 +5,7 @@ For the one-server local demo, setup instructions, a six-minute walkthrough, and
 
 The project overview is at `/`. **Enter workspace** opens the existing app at `/workspace`. The overview respects reduced motion. Use the workspace address to open a draft directly.
 
-Follow **Describe → Review → Clarify → Design → Estimate → Approve → Export**. After analysis, select any step to revisit it. Describe shows the saved request. Review shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
+Follow **Describe → Review → Clarify → Design → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Review active. Select any step to revisit it. Describe shows the saved request. Review shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
 
 ## Run the discovery workspace
 
@@ -27,7 +27,9 @@ Reference uploads support still PNG, JPEG, and WebP images up to 4 MB. BriefRead
 
 Open **Voice input** on the request or an interview question. Hold the mouse button to talk, or press once to start and again to stop. Review and correct the transcript before inserting it into the text field. **Read question aloud** uses the browser’s speech synthesis. Voice depends on browser support, permissions, and the browser’s speech service, which may process audio or question text remotely. BriefReady stores submitted text and does not receive raw recordings. Use HTTPS or loopback and continue by typing if voice is unavailable.
 
-Open **Estimate** to set priorities for features and deliverables. Priority changes save immediately. **Must have**, **Should have** and **Could have** all stay in the estimate. **Won't have** excludes the item from the estimate and checklist. To bring it back, choose another priority and confirm the item under **Review → Unclear**.
+Open **Estimate** to see the cost and time impact of confirmed items. For a website, select optional features to add them to the brief, or clear your selections to remove them. Review existing decisions separately. Changes save immediately and invalidate any previous approval. Working days assume five days per week. The total includes shared work, charges and waiting time once. Unpriced items are marked for review.
+
+Until the team saves assumptions, the example card illustrates the calculation with fictional inputs of ₹500/hour and 25 hours/week. These example totals stay out of the brief and PDF. Expand **Developer settings and priorities** to set priorities for features and deliverables. Priority changes save immediately. **Must have**, **Should have** and **Could have** all stay in the estimate. **Won't have** excludes the item from the estimate and checklist. To bring it back, choose another priority and confirm the item under **Review → Unclear**.
 
 Enter an hourly rate and productive hours per week, then save. The estimator adds the confirmed items' effort ranges and shared setup, applies the testing and revision allowance, and adds known external charges to labour cost. Sequencing adds elapsed weeks only. Scope edits recalculate the result. Edit complexity or use a custom range for unfamiliar or overlapping items. An unsupported item leaves the totals partial, and blank rates or capacity leave the corresponding result pending. The catalogue contains illustrative planning baselines. Client budget and deadline stay separate from those assumptions.
 

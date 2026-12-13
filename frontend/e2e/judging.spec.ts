@@ -34,6 +34,7 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await expect(page.getByRole('button',{name:'Design',exact:true})).toHaveAccessibleDescription('Complete');
 
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await page.getByText('Developer settings and priorities').click();
   await page.getByLabel('Hourly rate',{exact:true}).fill('500');
   await page.getByLabel('Productive hours per week',{exact:true}).fill('20');
   await page.getByLabel('Known external charges',{exact:true}).fill('2000');

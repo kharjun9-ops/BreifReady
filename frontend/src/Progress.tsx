@@ -46,7 +46,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
     Review:'Check the details and correct anything we missed.',
     Clarify:'Answer one question at a time or save it for later.',
     Design:'Choose a style, customise each page and save your choices.',
-    Estimate:'Set priorities and check your cost and time estimates.',
+    Estimate:'Check how your choices affect cost and delivery time.',
     Approve:'Check the requirements before approving this revision.',
     Export:'Copy your brief or download a PDF to share.'
   };
@@ -79,7 +79,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
               aria-controls={draft?'workspace-panel':undefined}
               aria-description={complete?'Complete':undefined}
               disabled={!draft} onClick={()=>{setExpanded(false);navigate(step)}}>
-              <span aria-hidden="true" className="step-marker">{complete?'✓':index+1}</span>
+              <span aria-hidden="true" className="step-marker">{index+1}{complete&&<b className="done-tick">✓</b>}</span>
               {step}
             </button>
           </li>;

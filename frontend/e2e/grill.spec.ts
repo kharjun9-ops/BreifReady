@@ -17,6 +17,7 @@ test('answer, defer, prioritise and resume the live scope',async({page})=>{
   await expect(page.locator('.scope-item').filter({hasText:'Password recovery'})).toBeVisible();
   await expect(page.locator('aside select')).toHaveCount(0);
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
+  await page.getByText('Developer settings and priorities').click();
   const priority=page.getByRole('combobox',{name:/Priority for Features: Password recovery/});
   await priority.selectOption('Could have');
   await expect(priority).toHaveValue('Could have');

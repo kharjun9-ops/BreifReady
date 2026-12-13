@@ -1,6 +1,7 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
 import re
 import uuid
+from .estimates import feature_options
 from .validation import confirmed_payments, payment_methods_known, payment_rows
 
 PRIORITIES = ("Must have", "Should have", "Could have", "Won't have")
@@ -139,6 +140,14 @@ def apply_action(project, action, state):
             changed.update(status="Excluded", priority="Won't have")
         if key.startswith("field-") and action.complete and q["field"] not in project["reviewed"]:
             project["reviewed"].append(q["field"])
+    elif kind == "add-feature":
+        option = next((o for o in feature_options(state) if o["key"] == key and not o["selected"]), None)
+        if not option:
+            raise ValueError("This feature is unavailable. Check the current scope.")
+        added = record(project, None, "Features", option["label"], None, None, "Selected in Estimate")
+        added["extra"] = key
+        if "Features" in project["reviewed"]:
+            project["reviewed"].remove("Features")
     elif kind in ("accept","reject"):
         suggestion = next((s for s in state["suggestions"] if s["id"] == key), None)
         if not suggestion:

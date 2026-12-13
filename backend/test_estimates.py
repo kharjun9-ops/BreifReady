@@ -114,3 +114,39 @@ def test_editing_estimate_returns_approved_brief_to_draft(client):
     assert new_state["approval"]["latest"]["estimate"] == snapshot
     assert new_state["estimate"]["cost"] != snapshot["cost"]
 
+
+
+def test_optional_feature_selection_recalculates_and_keeps_sample_out_of_handoff(client):
+    state = create(client, "Create a website.")
+    initial = state["estimate"]["preview"]
+    assert initial["sample"] and initial["cost"] == {"low": 4000, "high": 7000}
+    assert state["estimate"]["cost"] is None and "4,000" not in state["brief"]
+    choice = dict(kind="add-feature", key="login", revision=state["revision"])
+    updated = client.post("/api/scope", json=choice).json()
+    preview = updated["estimate"]["preview"]
+    assert preview["days"] == {"low": 2.8, "high": 5.2}
+    assert "Customer login" in updated["checklist"]
+    assert client.post("/api/scope", json=choice).status_code == 409
+    choice["revision"] = updated["revision"]
+    assert client.post("/api/scope", json=choice).status_code == 422
+    selected = next(o for o in preview["options"] if o["key"] == "login")
+    removed = client.post("/api/scope", json=dict(kind="remove", key=selected["selected"],
+                                                revision=updated["revision"])).json()
+    assert removed["estimate"]["preview"] == initial
+    assert "Customer login" not in removed["checklist"]
+
+
+def test_client_preview_uses_team_settings_and_respects_existing_decisions(client):
+    state = create(client, "Create a website. Require login. No online payments.")
+    saved = save(client, state, dict(hourly_rate=100, hours_per_week=20, shared_setup=dict(low=2,high=2),
+                                     testing_percent=25, external_charges=100, sequencing_weeks=1))
+    preview = saved["estimate"]["preview"]
+    assert not preview["sample"] and preview["cost"] == saved["estimate"]["cost"]
+    assert preview["days"] == {"low": 10, "high": 13.8}
+    assert {o["key"] for o in preview["options"]} == {"chat", "booking"}
+    assert client.post("/api/scope", json=dict(kind="add-feature", key="payments",
+                                               revision=saved["revision"])).status_code == 422
+
+
+def test_nonwebsite_does_not_offer_website_features(client):
+    assert not create(client, "Create a printed report.")["estimate"]["preview"]["options"]

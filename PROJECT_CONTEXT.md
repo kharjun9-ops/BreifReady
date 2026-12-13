@@ -419,3 +419,7 @@ Keep this document updated only for confirmed scope decisions or verified progre
 ### Guided discovery update
 
 The workspace now provides numbered next steps, narrower evidence for mixed website requests, contextual interview choices and editable modern design slides. The editor stores page appearance in the existing visual draft and records confirmed settings through the revision and evidence workflow. It uses original CSS and SVG examples with system fonts. Codex assisted with implementation and regression tests.
+
+### Round 2 workflow update
+
+The tracker appears after intake succeeds. The client estimate displays cost and working-day ranges with optional website features. Selecting an extra creates a sourced feature decision. Developer settings retain the existing team inputs and priority controls. Example amounts are illustrative and separate from the official estimate. The slide editor remains unchanged. Codex assisted with implementation and regression tests.

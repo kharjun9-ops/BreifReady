@@ -19,9 +19,7 @@ test('keyboard navigation and automated accessibility checks across the workflow
   await expect(page.getByLabel('Project request')).toBeVisible();
   const steps=page.getByRole('navigation',{name:'Project steps'});
   const current=steps.locator('[aria-current="step"]');
-  await expect(steps.getByRole('button')).toHaveCount(7);
-  await expect(current).toHaveAccessibleName('Describe');
-  await expect(steps.getByRole('button',{name:'Export'})).toBeDisabled();
+  await expect(steps).toHaveCount(0);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Skip to main content'})).toBeFocused();
   await page.keyboard.press('Enter');
@@ -32,6 +30,7 @@ test('keyboard navigation and automated accessibility checks across the workflow
   await page.getByLabel('Project request').fill('Create a website. Require customer login. The design should be modern.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await expect(page.getByRole('heading',{name:'What we understood'})).toBeVisible();
+  await expect(steps.getByRole('button')).toHaveCount(7);
   await expect(current).toHaveAccessibleName('Review');
   await expect(steps.getByRole('button',{name:'Describe'})).toHaveAccessibleDescription('Complete');
   const score=page.getByRole('button',{name:/Project completeness/});
