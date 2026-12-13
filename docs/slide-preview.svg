@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1900" viewBox="0 0 960 1900">
+<rect width="960" height="1900" fill="#f6f5ef"/>
+<g font-family="Arial, sans-serif" fill="#163e2f">
+<text x="40" y="55" font-size="30" font-weight="bold">BriefReady  /  Design preview</text>
+<text x="40" y="98" font-size="21">After submitting your request</text>
+<g transform="translate(40 119)"><rect width="114" height="46" rx="14" fill="#dcebd3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">1 Describe ✓</text></g><g transform="translate(168 119)"><rect width="114" height="46" rx="14" fill="#22553e"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="white">2 Review</text></g><g transform="translate(296 119)"><rect width="114" height="46" rx="14" fill="#e7e9e3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">3 Clarify</text></g><g transform="translate(424 119)"><rect width="114" height="46" rx="14" fill="#e7e9e3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">4 Design</text></g><g transform="translate(552 119)"><rect width="114" height="46" rx="14" fill="#e7e9e3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">5 Estimate</text></g><g transform="translate(680 119)"><rect width="114" height="46" rx="14" fill="#e7e9e3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">6 Approve</text></g><g transform="translate(808 119)"><rect width="114" height="46" rx="14" fill="#e7e9e3"/><text x="57" y="29" text-anchor="middle" font-size="16" fill="#163e2f">7 Export</text></g>
+<text x="40" y="225" font-size="24" font-weight="bold">Step 4   /   Choose a modern style</text>
+<g transform="translate(40 255)">
+<rect width="880" height="284" rx="20" fill="#101936" stroke="#bcc2bc"/>
+<text x="40" y="39" font-size="19" fill="#edf5ff">C · Tech</text>
+<text x="840" y="39" text-anchor="end" fill="#edf5ff" font-size="17">Orbit / OS</text>
+<path d="M40 58H840" stroke="#edf5ff" opacity=".2"/>
+<g transform="translate(585 64) scale(.7)"><defs><linearGradient id="pulse" x2="1" y2="1"><stop stop-color="#78fff5"/><stop offset=".46" stop-color="#508aff"/><stop offset="1" stop-color="#ae64ff"/></linearGradient><radialGradient id="glow"><stop stop-color="#4457ef" stop-opacity=".67"/><stop offset="1" stop-color="#21244c" stop-opacity="0"/></radialGradient></defs>
+<circle cx="180" cy="150" r="150" fill="url(#glow)"/>
+<g stroke="url(#pulse)" fill="none" stroke-width="1.55"><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(0 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(4.74 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(9.48 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(14.22 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(18.96 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(23.700000000000003 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(28.44 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(33.18 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(37.92 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(42.660000000000004 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(47.400000000000006 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(52.14 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(56.88 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(61.620000000000005 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(66.36 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(71.10000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(75.84 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(80.58 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(85.32000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(90.06 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(94.80000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(99.54 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(104.28 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(109.02000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(113.76 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(118.5 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(123.24000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(127.98 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(132.72 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(137.46 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(142.20000000000002 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(146.94 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(151.68 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(156.42000000000002 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(161.16 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(165.9 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(170.64000000000001 180 147)"/><ellipse cx="180" cy="147" rx="127" ry="52" transform="rotate(175.38 180 147)"/></g>
+<g fill="#94fff9"><circle cx="78" cy="71" r="5"/><circle cx="295" cy="201" r="4"/><circle cx="187" cy="95" r="3"/></g></g>
+<g font-family="monospace" fill="#edf5ff">
+<text x="40" y="136" font-size="36" font-weight="bold">Ship at light speed</text>
+<text x="40" y="175" font-size="15">Trace every release across a single connected network.</text>
+<rect x="40" y="201" width="201" height="44" rx="12" stroke="#57e1ff" stroke-width="2" fill="none"/>
+<text x="140" y="228" text-anchor="middle" font-size="16">Launch console ↗</text></g></g><g transform="translate(40 561)">
+<rect width="880" height="284" rx="20" fill="#faf9f4" stroke="#bcc2bc"/>
+<text x="40" y="39" font-size="19" fill="#203932">A · Minimal</text>
+<text x="840" y="39" text-anchor="end" fill="#203932" font-size="17">Forma</text>
+<path d="M40 58H840" stroke="#203932" opacity=".2"/>
+<g transform="translate(585 64) scale(.7)"><defs><linearGradient id="sage" x2="1" y2="1"><stop stop-color="#d7e4cf"/><stop offset="1" stop-color="#65917f"/></linearGradient></defs>
+<path fill="url(#sage)" d="M35 282V130a125 125 0 01250 0v152Z"/>
+<circle cx="194" cy="81" r="47" fill="#fff8d6"/>
+<path fill="#4b7766" d="M35 195Q99 125 170 178T285 153V282H35Z"/>
+<path fill="#204839" d="M35 248Q90 264 193 203T285 167V282H35Z"/>
+<g fill="none" stroke="#d6e2bb" stroke-width="2"><path d="M36 210Q140 151 285 252"/><path d="M36 216Q140 157 285 255"/><path d="M36 222Q140 163 285 258"/><path d="M36 228Q140 169 285 261"/><path d="M36 234Q140 175 285 264"/><path d="M36 240Q140 181 285 267"/><path d="M36 246Q140 187 285 270"/><path d="M36 252Q140 193 285 273"/><path d="M36 258Q140 199 285 276"/><path d="M36 264Q140 205 285 279"/><path d="M36 270Q140 211 285 282"/></g></g>
+<g font-family="system-ui" fill="#203932">
+<text x="40" y="136" font-size="36" font-weight="bold">Room to breathe</text>
+<text x="40" y="175" font-size="15">A quieter way to reconnect with the outdoors.</text>
+<rect x="40" y="201" width="201" height="44" rx="12" stroke="#27836d" stroke-width="2" fill="none"/>
+<text x="140" y="228" text-anchor="middle" font-size="16">Discover retreats ↗</text></g></g><g transform="translate(40 867)">
+<rect width="880" height="284" rx="20" fill="#211e20" stroke="#bcc2bc"/>
+<text x="40" y="39" font-size="19" fill="#fff6e2">B · Luxury</text>
+<text x="840" y="39" text-anchor="end" fill="#fff6e2" font-size="17">Maison Or</text>
+<path d="M40 58H840" stroke="#fff6e2" opacity=".2"/>
+<g transform="translate(585 64) scale(.7)"><defs><linearGradient id="gold" x2="1" y2=".7"><stop stop-color="#82582e"/><stop offset=".25" stop-color="#ffe4a6"/><stop offset=".5" stop-color="#956532"/><stop offset=".8" stop-color="#f8cf84"/><stop offset="1" stop-color="#764824"/></linearGradient><radialGradient id="pearl" cx=".3" cy=".25" r=".8"><stop stop-color="#fffbed"/><stop offset=".34" stop-color="#e7d2be"/><stop offset=".8" stop-color="#805d49"/><stop offset="1" stop-color="#342321"/></radialGradient></defs>
+<ellipse cx="180" cy="270" rx="116" ry="13" fill="#100a09"/>
+<g stroke="url(#gold)" fill="none"><ellipse cx="180" cy="146" rx="113" ry="120"/><ellipse cx="180" cy="146" rx="122" ry="130"/>
+<ellipse cx="180" cy="150" rx="93" ry="79" stroke-width="19" transform="rotate(-35 180 150)"/></g>
+<circle fill="url(#pearl)" cx="232" cy="76" r="43"/>
+<path fill="#fff3cd" d="M102 105l4 19 18 4-18 4-4 19-4-19-18-4 18-4Z"/></g>
+<g font-family="Georgia" fill="#fff6e2">
+<text x="40" y="136" font-size="36" font-weight="bold">The pearl edit</text>
+<text x="40" y="175" font-size="15">Fine objects, shaped by hand in small editions.</text>
+<rect x="40" y="201" width="201" height="44" rx="12" stroke="#deb776" stroke-width="2" fill="none"/>
+<text x="140" y="228" text-anchor="middle" font-size="16">View collection ↗</text></g></g><g transform="translate(40 1173)">
+<rect width="880" height="284" rx="20" fill="#edf4ff" stroke="#bcc2bc"/>
+<text x="40" y="39" font-size="19" fill="#152b4c">D · Corporate</text>
+<text x="840" y="39" text-anchor="end" fill="#152b4c" font-size="17">Northline</text>
+<path d="M40 58H840" stroke="#152b4c" opacity=".2"/>
+<g transform="translate(40 64) scale(.7)"><rect x="14" y="30" width="332" height="240" rx="18" fill="#fff" stroke="#b8cde9"/>
+<g font-family="sans-serif" fill="#132c57"><text x="37" y="67" font-size="14">Quarterly growth</text><text x="36" y="115" font-weight="bold" font-size="36">+38.6%</text></g>
+<circle fill="#13a685" cx="307" cy="63" r="6"/>
+<rect x="38" y="205" width="23" height="38" rx="4" fill="#bdd8fc"/><rect x="74" y="185" width="23" height="58" rx="4" fill="#bdd8fc"/><rect x="110" y="193" width="23" height="50" rx="4" fill="#bdd8fc"/><rect x="146" y="172" width="23" height="71" rx="4" fill="#bdd8fc"/><rect x="182" y="155" width="23" height="88" rx="4" fill="#bdd8fc"/><rect x="218" y="164" width="23" height="79" rx="4" fill="#bdd8fc"/><rect x="254" y="128" width="23" height="115" rx="4" fill="#bdd8fc"/><rect x="290" y="112" width="23" height="131" rx="4" fill="#125fc8"/>
+<path d="M38 191l49 -25 45 11 59 -41 40 3 76 -56" stroke="#1266ce" stroke-width="4" fill="none"/></g>
+<g font-family="Arial" fill="#152b4c">
+<text x="365" y="136" font-size="36" font-weight="bold">Growth in focus</text>
+<text x="365" y="175" font-size="15">Clear reporting for better investment decisions.</text>
+<rect x="365" y="201" width="201" height="44" rx="12" stroke="#205bb9" stroke-width="2" fill="none"/>
+<text x="465" y="228" text-anchor="middle" font-size="16">See insights ↗</text></g></g><g transform="translate(40 1479)">
+<rect width="880" height="284" rx="20" fill="#fff1be" stroke="#bcc2bc"/>
+<text x="40" y="39" font-size="19" fill="#331949">E · Creative</text>
+<text x="840" y="39" text-anchor="end" fill="#331949" font-size="17">Pop House</text>
+<path d="M40 58H840" stroke="#331949" opacity=".2"/>
+<g transform="translate(585 64) scale(.7)"><g transform="rotate(-14 180 150)"><rect x="63" y="38" width="238" height="228" rx="22" fill="#ff835f"/>
+<g fill="#8c2578"><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(0 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(12.86 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(25.72 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(38.58 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(51.44 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(64.3 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(77.16 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(90.02 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(102.88 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(115.74 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(128.6 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(141.45999999999998 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(154.32 180 150)"/><ellipse cx="180" cy="150" rx="34" ry="139" transform="rotate(167.18 180 150)"/></g>
+<circle cx="180" cy="150" r="70" fill="#ffdf57"/>
+<g fill="#331949"><ellipse cx="159" cy="132" rx="7" ry="14"/><ellipse cx="204" cy="132" rx="7" ry="14"/></g>
+<path d="M140 166Q180 215 220 166" fill="none" stroke="#331949" stroke-width="7" stroke-linecap="round"/></g></g>
+<g font-family="Verdana" fill="#331949">
+<text x="40" y="136" font-size="36" font-weight="bold">MAKE IT LOUD</text>
+<text x="40" y="175" font-size="15">Original identities for brands with a point of view.</text>
+<rect x="40" y="201" width="201" height="44" rx="12" stroke="#af277f" stroke-width="2" fill="none"/>
+<text x="140" y="228" text-anchor="middle" font-size="16">See the work ↗</text></g></g>
+<text x="40" y="1820" font-size="22" font-weight="bold">Have a different look in mind?</text>
+<text x="40" y="1859" font-size="18">Describe your idea, upload a slide screenshot or add a link.</text>
+</g></svg>
