@@ -1,0 +1,18 @@
+BriefReady Round 2
+Extract the entire ZIP first. Install Python 3.11 or 3.12 and connect to the internet for setup.
+The built frontend is included. No Node.js is needed to run it.
+
+Windows
+Double-click Start-Windows.bat
+
+macOS or Linux
+Open a terminal in this folder and run
+  sh Start-Unix.sh
+
+Visit http://127.0.0.1:5180/workspace after the server starts.
+Press Ctrl+C in the terminal to stop it.
+
+Try entering Create a website. After submission the tracker opens at Review with Describe completed.
+Choose Estimate and select Customer login to see the price and time change.
+Example rates are illustrative. Expand Developer settings and priorities to supply team figures.
+The original slides are unchanged. For source builds and tests see README.md.
