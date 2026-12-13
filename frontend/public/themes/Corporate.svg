@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300"><rect x="14" y="30" width="332" height="240" rx="18" fill="#fff" stroke="#b8cde9"/>
+<g font-family="sans-serif" fill="#132c57"><text x="37" y="67" font-size="14">Quarterly growth</text><text x="36" y="115" font-weight="bold" font-size="36">+38.6%</text></g>
+<circle fill="#13a685" cx="307" cy="63" r="6"/>
+<rect x="38" y="205" width="23" height="38" rx="4" fill="#bdd8fc"/><rect x="74" y="185" width="23" height="58" rx="4" fill="#bdd8fc"/><rect x="110" y="193" width="23" height="50" rx="4" fill="#bdd8fc"/><rect x="146" y="172" width="23" height="71" rx="4" fill="#bdd8fc"/><rect x="182" y="155" width="23" height="88" rx="4" fill="#bdd8fc"/><rect x="218" y="164" width="23" height="79" rx="4" fill="#bdd8fc"/><rect x="254" y="128" width="23" height="115" rx="4" fill="#bdd8fc"/><rect x="290" y="112" width="23" height="131" rx="4" fill="#125fc8"/>
+<path d="M38 191l49 -25 45 11 59 -41 40 3 76 -56" stroke="#1266ce" stroke-width="4" fill="none"/></svg>
