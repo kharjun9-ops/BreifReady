@@ -39,6 +39,10 @@ The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skil
 
 ## Guided discovery and page designs
 
+The intake form hides project steps until analysis succeeds. Step 1 then shows a check and step 2 opens for review.
+
+[Preview the five design directions](docs/slide-preview.svg) in a static illustration. The artwork is original SVG created with Codex assistance. In Design, choose a style and use **Font color** on the selected page. To skip presets, enter **Your slide idea** or attach reference images or links. The idea is stored in the Imagery design attribute. Describe which details to use before confirming. Uploaded screenshots stay as references.
+
 Follow the numbered prompts from request to handoff. The steps remain available to revisit decisions. Clarify offers choices based on gaps such as booking type, redesign goal and budget flexibility. Clients can clear selections, supply custom wording or defer. Check original evidence before approving, especially for mixed requests or uncertain amounts. Existing drafts keep their saved extraction.
 
 In Design, choose A–E to start a modern design. A confirmed numeric page count or English count from one through ten starts the corresponding number of slides, up to 30. Otherwise the editor starts with one. Rename, add or remove pages as needed. Changing a preset restyles the current page. Apply style to all pages copies the current settings while preserving page names. The preview uses sample content and local fonts, which can vary by device. Check contrast when choosing colors.
