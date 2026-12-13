@@ -79,7 +79,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
               aria-controls={draft?'workspace-panel':undefined}
               aria-description={complete?'Complete':undefined}
               disabled={!draft} onClick={()=>{setExpanded(false);navigate(step)}}>
-              <span aria-hidden="true" className="step-marker">{complete?'✓':index+1}</span>
+              <span aria-hidden="true" className="step-marker">{index+1}{complete&&<b className="done-tick">✓</b>}</span>
               {step}
             </button>
           </li>;
