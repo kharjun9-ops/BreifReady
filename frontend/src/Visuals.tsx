@@ -73,7 +73,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
   async function erase(id:string){
     if(window.confirm('Permanently remove this uploaded reference image?')&&await remove(id)){
       setUploads(previous=>previous.filter(u=>u.id!==id));
-      setDirection(previous=>({...previous,uploads:previous.uploads.filter(key=>key!==id)}));
+      setDirection(previous=>({...previous,uploads:previous.uploads.filter(key=>key!==id),slides:previous.slides?.map(s=>s.upload===id?{...s,upload:''}:s)}));
     }
   }
 
@@ -85,7 +85,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Page designs</legend>
-        <Slides draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
+        <Slides uploads={uploads.filter(u=>direction.uploads.includes(u.id))} draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
       </fieldset>
       <details open={!direction.slides?.length&&draft.directions.collection==="studio"}><summary>Optional references and design notes</summary>
       <fieldset className="visual-section" disabled={blocked}>
@@ -111,7 +111,8 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
           {uploads.map(image=><div className="reference-card" key={image.id}>
             <label><img src={'/api/visuals/uploads/'+image.id} alt={'Client reference: '+image.label} width={image.width} height={image.height}/>
               <span><input type="checkbox" checked={direction.uploads.includes(image.id)}
-                onChange={()=>update('uploads',changedSet(direction.uploads,image.id))}/>{image.label}</span>
+                onChange={()=>setDirection(prev=>({...prev,uploads:changedSet(prev.uploads,image.id),
+                  slides:prev.slides?.map(s=>s.upload===image.id?{...s,upload:''}:s)}))}/>{image.label}</span>
             </label>
             <button type="button" className="link" aria-label={'Remove '+image.label} onClick={()=>void erase(image.id)}>Remove</button>
           </div>)}

@@ -137,3 +137,36 @@ def test_confirmed_theme_and_pdf(client):
     pdf = client.get("/api/brief.pdf", params={"revision": state["revision"]})
     assert pdf.status_code == 200
     assert any("AI-generated inspiration" in p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)
+
+
+@pytest.mark.parametrize("topic,key,action", [
+    ("modern clothing", "fashion", "Shop the collection"),
+    ("Italian restaurant", "restaurant", "Book a table"),
+    ("healthcare clinic", "health", "Book a visit"),
+    ("education", "education", "Find a course"),
+    ("real estate", "property", "Explore homes"),
+    ("pottery studio with bookings", "studio", "Book now"),
+])
+def test_homepage_purpose(topic, key, action):
+    from backend.directions import directions
+    from backend.brief_pdf import REFS
+    data = directions("Create a website for my " + topic)
+    assert data["collection"] == key and data["action"] == action
+    assert len(set(data["names"])) == 10 and len(data["pages"]) == 5
+    for i in range(20 if key == "fashion" else 10):
+        with Image.open(REFS.parent / "themes" / f"{key}-{i}.webp") as image:
+            image.verify()
+
+
+def test_upload_as_campaign_image(client):
+    state = start(client, "Modern fashion website")
+    slide = dict(name="Home", theme="Dark Elegance", artwork="fashion-2", font="Georgia",
+                 icons=True, size=16, background="#191510", accent="#e6bd73", ink="#f7efe1",
+                 button="#f5ebd9", shape="Pill", composition="Full", navigation="Compact", photo=11)
+    key = client.post("/api/visuals/uploads", params={"filename":"Screenshot.png"}, content=png()).json()["id"]
+    slide["upload"] = key
+    save(client, state, slides=[slide], expected=422)
+    state = save(client, state, slides=[slide], uploads=[key], confirm=True)
+    assert "Pill button #f5ebd9, Screenshot.png" in state["brief"]
+    state = client.delete(f"/api/visuals/uploads/{key}?revision={state['revision']}").json()
+    assert not state["visuals"]["approved"] and not state["visuals"]["slides"][0]["upload"]

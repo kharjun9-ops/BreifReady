@@ -7,17 +7,6 @@
 .studio [aria-pressed=true]{outline:2px solid #28604d;outline-offset:1px}
 .studio button:focus-visible{outline:3px solid #ad480f;outline-offset:3px}
 .studio select{display:block;max-width:100%;width:100%;font:inherit;padding:8px;border-radius:6px;color:inherit;background:#fffefa}
-.studio .artwork{position:relative;width:100%;display:flex;align-items:center;isolation:isolate;aspect-ratio:2;overflow:hidden;container-type:inline-size;border-radius:8px;padding-block:4%}
-.studio .artwork img{position:absolute;right:0;top:0;width:66%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 41%);z-index:-1}
-.studio .art-title{display:block;width:49%;padding-left:6%;overflow-wrap:anywhere;line-height:1.01;letter-spacing:-.035em}
-.studio .art-title span{display:block;font:normal 5cqw/1.2 system-ui;margin-bottom:2cqw}
-.studio .art-title .art-rule{height:.48cqw;width:11cqw;margin:3cqw 0 0}
-.studio .layout-1 .art-title{font-style:italic}
-.studio .layout-2 .art-title{text-align:center;letter-spacing:.025em}
-.studio .layout-2 .art-rule{margin-inline:auto}
-.studio .layout-4 .art-title{margin-left:auto;padding:0 6% 0 0;text-align:right}
-.studio .layout-4 img{left:0;mask-image:linear-gradient(-90deg,transparent,#000 41%)}
-.studio .layout-4 .art-rule{margin-left:auto}
 .studio .tools label{min-width:0}
 @container(max-width:425px){.studio .gallery,.studio .tools{grid-template-columns:minmax(0,1fr)}}
 
@@ -25,3 +14,32 @@
 .studio .inspire{display:grid;place-content:center;border:1px dashed #648477;background:#f1f7ef;border-radius:12px;color:#214d40;min-height:115px;white-space:normal}
 .studio .inspire span{font-size:1.7rem}
 .studio h3[tabindex]{scroll-margin-top:90px}
+.studio .artwork{display:block;width:100%;container-type:inline-size;overflow:hidden;border-radius:8px;line-height:1.2;letter-spacing:normal;text-align:left;font-weight:400;overflow-wrap:anywhere}
+.studio .site-nav,.studio .site-label{display:flex;justify-content:space-between;align-items:center;gap:2cqw;font-size:1.95cqw;padding:2.5cqw 4cqw}
+.studio .site-nav strong{font-size:2.6cqw;letter-spacing:.1em;max-width:40%}
+.studio .site-hero{display:flex;position:relative;align-items:stretch;isolation:isolate}
+.studio .site-hero img{width:52%;min-height:48cqw;object-fit:cover;object-position:center 35%;align-self:stretch}
+.studio .site-copy{align-self:center;padding:4cqw;width:48%;position:relative}
+.studio .site-kicker{font:700 1.8cqw/1.4 system-ui;letter-spacing:.15em;text-transform:uppercase}
+.studio .site-heading{display:block;line-height:1;letter-spacing:-.055em;margin:2cqw 0;text-wrap:balance}
+.studio .site-desc{display:block;font:400 2.1cqw/1.45 system-ui;margin-bottom:3cqw}
+.studio .site-action{display:inline-block;border:1px solid;padding:1.5cqw 2.5cqw;font:600 2cqw/1.3 system-ui}
+.studio .Full .site-hero img{position:absolute;right:0;width:62%;height:100%;mask-image:linear-gradient(90deg,transparent,#000 44%);z-index:-1}
+.studio .Full .site-copy{width:51%;min-height:50cqw;padding:6cqw 4cqw}
+.studio .Full .site-heading{font-style:italic}
+.studio .Reverse .site-hero{flex-direction:row-reverse}
+.studio .Reverse .site-heading{text-transform:uppercase;letter-spacing:-.06em}
+.studio .Editorial .site-hero{padding:3cqw;align-items:center;gap:2cqw}
+.studio .Editorial .site-copy{order:1;padding:0;text-align:center;width:40%}
+.studio .Editorial .site-hero img{width:28%;height:44cqw;min-height:0}
+.studio .Editorial .site-hero img:last-child{order:2;height:34cqw;align-self:center}
+.studio .Play .site-hero{padding:2cqw 3cqw 4cqw}
+.studio .Play .site-hero img{border-radius:50% 50% 6% 6%;transform:rotate(3deg);width:48%}
+.studio .site-shelf{display:block;padding:0 4cqw 3cqw}
+.studio .site-label{font-size:3.6cqw;padding-inline:0}
+.studio .site-label span{font-size:2cqw}
+.studio .site-items{display:flex;gap:1.6cqw;font-size:2.1cqw}
+.studio .site-items span{flex:1;min-width:0}
+.studio .site-items img{display:block;width:100%;height:20cqw;object-fit:cover;object-position:center 30%;margin-bottom:1cqw}
+.studio .tools>*{min-width:0}
+@media(min-width:1000px){.workspace:has(.studio){grid-template-columns:minmax(240px,1fr) minmax(0,2.4fr)}}

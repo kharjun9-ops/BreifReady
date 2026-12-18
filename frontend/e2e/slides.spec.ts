@@ -41,7 +41,7 @@ test('bakery suggestions, alternative art and icon persist in the approved brief
   await expect(style.locator('option:not([disabled])')).toHaveCount(5);
   await expect(style).toContainText('Rustic sourdough');
   await expect(style).not.toContainText('Robotics');
-  await page.getByText('Show five more').click();
+  await page.getByText('Generate 5 more').click();
   await style.selectOption('bakery-5');
   await page.getByRole('combobox',{name:'Icon',exact:true}).selectOption('Sun');
   await expect(page.locator('.studio > .artwork')).toContainText('☀');
@@ -53,4 +53,32 @@ test('bakery suggestions, alternative art and icon persist in the approved brief
   await expect(page.getByRole('combobox',{name:'Icon',exact:true})).toHaveValue('Sun');
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').first()).toContainText(/Cinnamon swirl.*icons on \(Sun\)/);
+});
+
+test('fashion pages retain separate images and approved colors',async({page})=>{
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Build a modern five-page clothing website.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
+  await page.locator('.presets button').nth(2).click();
+  const preview=page.locator('.studio > .artwork');
+  await expect(preview).toContainText('Quiet Confidence');
+  await expect(page.getByText('Page 1 of 5')).toBeVisible();
+  await expect(page.locator('.presets .site-nav')).toHaveCount(5);
+  await page.getByLabel('Button color').fill('#e5bc72');
+  await page.getByRole('combobox',{name:'Button style'}).selectOption('Pill');
+  await page.getByRole('combobox',{name:'Font weight'}).selectOption('700');
+  await page.getByRole('combobox',{name:'Navigation'}).first().selectOption('Compact');
+  await page.getByRole('combobox',{name:'Campaign image'}).selectOption('11');
+  await expect(preview.locator('.site-hero img')).toHaveAttribute('src','/themes/fashion-11.webp');
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Apply style to all pages').click();
+  await page.getByRole('button',{name:'2 · Shop'}).click();
+  await expect(preview.locator('.site-hero img')).toHaveAttribute('src','/themes/fashion-9.webp');
+  await expect(preview.locator('.site-action')).toHaveCSS('background-color','rgb(229, 188, 114)');
+  await page.getByRole('button',{name:'Confirm design details'}).click();
+  await expect(page.getByText('Design approved',{exact:true})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  await expect(page.locator('pre').first()).toContainText(/Dark Elegance.*weight 700.*Compact navigation.*Pill button #e5bc72.*photo 12/);
 });

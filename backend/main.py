@@ -338,6 +338,10 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
             seen = set()
             for slide in direction.get("slides", []):
                 artwork = slide.get("artwork")
+                if slide.get("upload"):
+                    continue  # Owner-scoped uploads are included below.
+                if artwork and slide.get("photo") is not None:
+                    artwork = artwork.split("-")[0] + "-" + str(slide["photo"])
                 if artwork and artwork not in seen:
                     seen.add(artwork)
                     path = REFS.parent / "themes" / (artwork + ".webp")
@@ -430,6 +434,9 @@ def remove_upload(request: Request, key: str, revision: int):
         if key not in direction["uploads"]:
             return before
         visuals.clear_approved_direction(project)
+        for slide in direction.get("slides", []):
+            if slide.get("upload") == key:
+                slide["upload"] = ""
         direction.update(uploads=[image for image in direction["uploads"] if image != key],
                          approved=False, source=None, resolved={})
         return save_scope(db, owner, project, before)
