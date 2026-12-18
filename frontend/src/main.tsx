@@ -1,8 +1,10 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
-import {Grill, Scope, Scratchpad} from './Discovery';
-import type {Change,Question} from './Discovery';
+import {Scope, Scratchpad} from './Discovery';
+import type {Change} from './Discovery';
+import {Grill} from './Grill';
+import type {Question,Turn} from './Grill';
 import {Finder} from './Finder';
 import type {FinderState,Suggestion} from './Finder';
 import {EvidenceLink, Review} from './Review';
@@ -20,6 +22,7 @@ import {PixelRift} from './LandingEffects';
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
 export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
+  conversation:Turn[];
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
   conflict_resolutions:{title:string;source:string;revision:number}[]; sources:{id:string;text:string}[];
@@ -135,7 +138,7 @@ function App(){
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
     {ready && draft && <Progress draft={draft} current={step}
-      showGuide={!editing && !busy} exported={!!version && version===exportedVersion} navigate={navigate}/>}
+      showGuide={!editing && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
@@ -173,7 +176,7 @@ function App(){
     step==='Design'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
-    step==='Clarify'?<Grill draft={draft} busy={busy} change={change} visuals={openVisuals}/>:step==='Review'?<>
+    step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction} visuals={openVisuals}/>:step==='Review'?<>
     <div className="row"><h2>What we understood</h2><button onClick={()=>editor()}>Add decision</button></div>
     <p>Check the details below. You can correct any item before moving on to <b>Clarify</b>.</p>
     <Finder draft={draft} busy={busy} save={saveAction}/>

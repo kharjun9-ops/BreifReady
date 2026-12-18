@@ -1,4 +1,77 @@
 import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test.use({bypassCSP:true});
+
+test('a payment answer can be changed after reload without keeping an obsolete follow-up',async({page},info)=>{
+  await page.setViewportSize({width:1440,height:970});
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Build a website for my shop. Maybe online payments?');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.getByRole('button',{name:/^Analyse request/}).click();
+  await button('Clarify').click();
+  await page.getByLabel('Yes',{exact:true}).check();
+  await button('Confirm answer').click();
+  await page.getByLabel('UPI',{exact:true}).check();
+  const chat=page.getByRole('region',{name:'Conversation history'});
+  await expect(chat.getByText('Yes',{exact:true})).toBeVisible();
+  await page.locator('.grill').screenshot({path:info.outputPath('payment-thread.png')});
+  await button('Confirm answer').click();
+  await expect(chat).toContainText('UPI');
+  await page.reload();
+  await button('Clarify').click();
+  const text=page.locator('#interview-answer');
+  await text.fill('Working on this answer');
+  const first=chat.getByRole('button',{name:'Edit answer'}).first();
+  await first.click();
+  await expect(page.getByLabel('Yes',{exact:true})).toBeChecked();
+  await button('Cancel edit').click();
+  await expect(text).toHaveValue('Working on this answer');
+  await expect(first).toBeFocused();
+  await first.press('Enter');
+  await page.getByLabel('No',{exact:true}).check();
+  await button('Save changes').click();
+  await expect(chat).toContainText('No longer active');
+  await expect(chat).toContainText('You answered No');
+  await button('Show all 3 replies').click();
+  await expect(chat).toContainText('Replaced');
+  await expect(chat.getByRole('button',{name:'Edit answer'})).toHaveCount(1);
+  await button('Export').click();
+  await expect(page.locator('pre').first()).not.toContainText('UPI');
+  await expect(page.locator('pre').nth(1)).not.toContainText('Online payments');
+  await button('Clarify').click();
+  await first.click();
+  await page.getByLabel('Yes',{exact:true}).check();
+  await button('Save changes').click();
+  await expect(page.getByLabel('UPI',{exact:true})).not.toBeChecked();
+  await expect(page.getByRole('heading',{name:/Which payment methods/})).toBeFocused();
+});
+
+test('booking choices reopen the right question on mobile and support deferral',async({page},info)=>{
+  await page.setViewportSize({width:320,height:820});
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Build a website.');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.getByRole('button',{name:/^Analyse request/}).click();
+  await button('Clarify').click();
+  await page.getByLabel('Booking',{exact:true}).check();
+  await button('Confirm answer').click();
+  await page.getByLabel('Table reservation',{exact:true}).check();
+  await button('Confirm answer').click();
+  await expect(page.getByRole('heading',{name:'How should a booking be confirmed?'})).toBeFocused();
+  await page.locator('.grill').screenshot({path:info.outputPath('booking-thread.png')});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const scan=await new AxeBuilder({page}).include('.grill').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+  await button('Not sure').click();
+  await expect(page.getByRole('heading',{name:'Questions for later'})).toBeVisible();
+  await page.reload();
+  await button('Clarify').click();
+  await button('Revisit').click();
+  await page.getByLabel('Staff approval',{exact:true}).check();
+  await button('Confirm answer').click();
+  await expect(page.getByRole('region',{name:'Conversation history'})).toContainText('Staff approval');
+});
 
 test('answer, defer, prioritise and resume the live scope',async({page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -8,7 +81,7 @@ test('answer, defer, prioritise and resume the live scope',async({page})=>{
   await page.getByRole('button',{name:'Clarify',exact:true}).click();
   await page.getByLabel('UPI',{exact:true}).check();
   await page.getByRole('button',{name:'Confirm answer'}).click();
-  await expect(page.getByRole('heading',{name:'Which payment methods must customers be able to use?'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Which payment methods should customers be able to use?'})).toHaveCount(0);
   await page.getByRole('button',{name:'Decide later'}).click();
   await expect(page.getByRole('heading',{name:'Questions for later'})).toBeVisible();
   await page.locator('summary').filter({hasText:'Suggested'}).click();

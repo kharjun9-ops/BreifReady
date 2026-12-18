@@ -23,9 +23,17 @@ Open **Review** after analysing a request. The Finder compares the original word
 
 Only accepting or rejecting changes the scope revision. Matching uses English keywords and can miss synonyms. The template checks are optional and never certify completeness. The Finder runs without an external service.
 
+## Conversational Grill Me
+
+Open **Clarify** after analysing a request. Try “Build a website for my shop. Maybe online payments?” Choose Yes and confirm an answer to see payment methods. You can type, select options or review a voice transcript. The interview also follows up on sign-in and booking choices. It uses local English rules, so unusual wording may need a correction in Review.
+
+**Conversation history** displays the latest two turns. Expand the conversation to see earlier replies. Use **Edit answer** on a current reply to change its choices and details. Saving creates new evidence, updates the scope and reopens approval. Old answers remain in history. Changing a class booking to a room booking, for example, asks for confirmation rules again and retains independent decisions. Switching payments off removes previously selected methods from the brief.
+
+**Not sure**, **Decide later** and **Skip** leave the decision open. Choose **Revisit** under **Questions for later** to answer a deferred question next. History persists in the same browser draft. Older drafts can show saved question and answer text when a linked source is available. Earlier versions did not store every selection or deferral.
+
 ## Verification and disclosures
 
-Open **Clarify** (Grill Me) after analysing a request. The local question selector uses unresolved fields, individual unclear records, and payment dependencies. Answers become source records. A deferred question remains available for later review and copying. The **Your project features** panel supports adding, editing, removing, and accepting, rejecting or deferring suggestions. The scratchpad saves independently and stays out of the interview, score, and handoff.
+The **Your project features** panel supports adding, editing, removing, and accepting, rejecting or deferring suggestions. The scratchpad saves independently and stays out of the interview, score, and handoff.
 
 Open **Approve** to inspect evidence, resolve scope conflicts, agree on payment dependencies, and confirm observable acceptance criteria for each feature. Evidence uses zero-based Unicode code point offsets with an exclusive end. The server checks the exact quote against its stored source and flags common contextual cues in the original request. The rules cover common wording and still need human review for unfamiliar phrasing or project types.
 

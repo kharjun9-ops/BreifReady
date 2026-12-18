@@ -1,0 +1,113 @@
+.grill {
+  --green:#194a38;
+  --line:#cfdbd1;
+  container-type:inline-size;
+  overflow-wrap:anywhere;
+}
+.grill .grill-sr {
+  position:absolute;
+  width:1px;
+  height:1px;
+  clip-path:inset(50%);
+  overflow:hidden;
+}
+.grill-head,.grill-log-heading,.grill-deferred>div,.grill-reply>div,.grill-submit,.grill-later,.grill-options {
+  display:flex;
+  align-items:center;
+  gap:8px 12px;
+  flex-wrap:wrap;
+}
+.grill-head,.grill-log-heading,.grill-deferred>div {justify-content:space-between}
+.grill-head h2,.grill-log h3,.grill-log p {margin:0}
+.grill-head {align-items:baseline; padding-bottom:18px}
+.grill-head small {font-variant-numeric:tabular-nums}
+.grill-log {border-top:1px solid var(--line); padding:16px 0 12px}
+.grill-log h3 {font-size:.94rem}
+.grill-log-heading {min-height:32px}
+.grill button {min-height:42px}
+.grill .link {padding:7px 2px; text-underline-offset:3px}
+.grill-log ol {list-style:none; margin:0; padding:0}
+.grill-log li {margin-top:12px}
+.grill-said {display:flex; align-items:baseline; gap:10px; max-width:90%; color:#23473b}
+.grill-said>span {
+  flex:none;
+  width:24px;
+  text-align:center;
+  border-radius:5px;
+  background:var(--green);
+  font:italic bold 18px/24px Georgia,serif;
+  color:#fffefa;
+}
+.grill-said p {font-size:.97rem; font-weight:500}
+.grill-reply {width:fit-content; margin:10px 0 0 auto; max-width:84%}
+.grill-reply p {
+  width:fit-content;
+  margin-left:auto;
+  border-radius:16px 16px 3px 16px;
+  padding:10px 16px;
+  background:var(--green);
+  color:white;
+  white-space:pre-wrap;
+}
+.grill-reply>div {justify-content:flex-end}
+.grill-reply button {display:inline-flex; align-items:center; gap:6px; font-size:.86rem; min-height:36px}
+.turn:not(.turn-current) .grill-reply p {background:#eeefe9; color:#43574e}
+.turn:not(.turn-current) small {margin:4px 0 12px}
+.grill-feedback:not(:empty),.grill-hint {font-size:.91rem; color:#355e4e; margin:0 0 14px}
+.grill .grill-hint {margin-top:12px}
+.grill-question {
+  background:#edf4ed;
+  padding:clamp(15px,4cqw,24px);
+  border-radius:3px 16px 16px 16px;
+  margin-bottom:18px;
+}
+.grill-question>small {font-weight:600; color:#365d49}
+.grill-question h3 {
+  color:#183f32;
+  font:normal clamp(1.45rem,5.1cqw,2rem)/1.18 Georgia,serif;
+  text-wrap:pretty;
+  letter-spacing:-.028em;
+  margin:7px 0 0;
+  scroll-margin-block:100px;
+}
+.grill-question blockquote {font:inherit; margin:14px 0 0; padding-left:12px}
+.grill .spoken-control {margin:12px 0 0; display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap}
+.grill .spoken-control button {background:transparent; padding:6px 10px; border-color:#8eab99; font-size:.86rem}
+.grill .spoken-control button:hover {background:#dceadf}
+.grill .spoken-control small {margin:0; flex:1 1 180px; line-height:1.38; font-size:.8rem}
+.grill fieldset {border:0; padding:0; min-width:0; margin:0}
+.grill legend,.grill-composer>label {font-size:.92rem; font-weight:600; padding:0; margin:0 0 8px}
+.grill-options {gap:8px; margin-bottom:16px}
+.grill-options:empty {display:none}
+.grill .option,.grill-complete {display:flex; align-items:center; gap:8px; margin:0; font-weight:500}
+.grill .option {
+  border:1px solid #9eb2a6;
+  border-radius:9px;
+  padding:8px 13px;
+  min-height:44px;
+  cursor:pointer;
+}
+.grill .option:hover {background:#f1f6f0}
+.grill .option:has(:checked) {background:#e3f1e4; border-color:#256349; box-shadow:inset 0 0 0 1px #256349}
+.grill .option input,.grill-complete input {margin:0; width:17px; height:17px; flex:none}
+.grill-composer {margin-top:16px}
+.grill-composer textarea {display:block; border-radius:9px 9px 0 0}
+.grill .voice-control {border:1px solid #9baa9d; border-top:none; margin:0; padding:0 12px; border-radius:0 0 9px 9px}
+.grill .voice-control summary {color:var(--green); font-size:.9rem}
+.grill .voice-control[open] {padding-bottom:12px}
+.grill-complete {font-size:.9rem; margin-top:14px; cursor:pointer}
+.grill-submit {margin-top:18px}
+.grill-submit button {min-height:44px; padding-inline:18px}
+.grill-later {gap:6px 18px; margin-top:8px}
+.grill-deferred>div {margin-top:14px}
+.grill-deferred span {flex:1 1 200px}
+.grill-deferred small {display:block}
+@container (max-width:430px) {
+  .grill-head {gap:2px}
+  .grill-said {max-width:100%}
+  .grill .option {flex:1 1 auto; font-size:.93rem; padding-inline:10px}
+  .grill-reply {max-width:92%}
+  .grill-submit button {flex:auto}
+  .grill-later {justify-content:space-between; gap:4px}
+  .grill-later .link {font-size:.85rem}
+}

@@ -15,7 +15,8 @@ from starlette.concurrency import run_in_threadpool
 from .domain import FIELDS, extract, report
 from .finder import PREFERENCES as FINDER_PREFERENCES
 from . import provider
-from .interview import apply_action, reconcile
+from .interview import apply_action
+from .followups import reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
 from . import visuals
 from .estimates import EstimateEdit, save_assumptions
@@ -107,7 +108,7 @@ def persist(db, owner, project, revision):
 
 def save_scope(db, owner, project, before, source=None, resolution_text=None):
     # Re-evaluate dependencies using the same evidence gate as the review UI.
-    reconcile(project, effective_rows(project, check_evidence(project)))
+    reconcile(project, effective_rows(project, check_evidence(project)), before["rows"])
     revision = project["revision"]
     project["revision"] += 1
     after = report(project)

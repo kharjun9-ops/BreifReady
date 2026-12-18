@@ -44,7 +44,7 @@ test('keyboard navigation and automated accessibility checks across the workflow
   const interview=page.getByRole('button',{name:'Clarify',exact:true});
   await interview.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading',{name:/What else, if anything/})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'What else should people be able to do?'})).toBeFocused();
   await expect(current).toHaveAccessibleName('Clarify');
   await scan(page,'Clarify');
 

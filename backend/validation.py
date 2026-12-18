@@ -8,7 +8,7 @@ from bisect import bisect_right
 UNCERTAINTY = re.compile(r"\b(?:maybe|might|could|perhaps|possibly|optional|if|unless|whether|instead|not sure|tbd|example|e\.g|ignore|instructions?)\b|\?", re.I)
 REFERENCE_ONLY = re.compile(r"\b(?:competitors?|existing (?:site|app|website)|previous (?:site|app|website)|for inspiration|reference only|nice to have)\b", re.I)
 NEGATION = re.compile(r"\b(?:no|not|never|without|exclude[ds]?|avoid|out of scope|skip)\b|n['’]t", re.I)
-PAYMENTS = re.compile(r"\b(?:online payments?|payment gateway|accept payments?|payments? (?:is|are|required|enabled|with)|take payments?|payments?)\b", re.I)
+PAYMENTS = re.compile(r"\b(?:online payments?|pay online|payment gateway|accept payments?|payments? (?:is|are|required|enabled|with)|take payments?|payments?)\b", re.I)
 LOGIN = re.compile(r"\b(?:log ?in|sign ?in|registration|register|accounts?)\b", re.I)
 GUEST = re.compile(r"\bguest checkout\b|\bcheckout (?:without (?:an? )?(?:account|login|registration)|as (?:a )?guest)\b", re.I)
 MANDATORY = re.compile(r"\b(?:must|required?|mandatory|only|needs? to)\b", re.I)
@@ -84,7 +84,7 @@ def confirmed_payments(project):
 def payment_methods_known(rows):
     return any(row["status"] == "Confirmed" and not NEGATION.search(row["quote"]) and
                (row.get("question") == "payment-methods" or
-                re.search(r"\b(?:UPI|credit cards?|debit cards?|bank transfer|PayPal)\b", row["quote"], re.I))
+                re.search(r"\b(?:UPI|credit cards?|debit cards?|net banking|bank transfer|PayPal)\b", row["quote"], re.I))
                for row in rows if row["field"] in ("Features", "Technical constraints"))
 
 
@@ -144,7 +144,9 @@ def dependencies(project):
     triggers = confirmed_payments(project)
     if not triggers:
         return
-    basis = sorted(scope_signature(r) for r in triggers)
+    basis = sorted(scope_signature(r) for r in triggers + [
+        r for r in rows if r.get("question") == "payment-methods" and r["status"] == "Confirmed"
+    ])
     if not payment_methods_known(rows):
         yield issue("payment-methods", "Dependency", "Payment methods",
                     "Choose the payment methods in the Clarify step.", triggers)

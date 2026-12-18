@@ -44,7 +44,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
   const guidance:Record<Step,string> = {
     Describe:'Read your original request.',
     Review:'Check the details and correct anything we missed.',
-    Clarify:'Answer one question at a time or save it for later.',
+    Clarify:'Grill Me updates your brief as you answer. You can edit your replies anytime.',
     Design:'Choose a style, customise each page and save your choices.',
     Estimate:'Check how your choices affect cost and delivery time.',
     Approve:'Check the requirements before approving this revision.',

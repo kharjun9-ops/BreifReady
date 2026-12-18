@@ -1,9 +1,10 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
 from .directions import directions
 import re
-import uuid
 from .estimates import feature_options
-from .validation import confirmed_payments, payment_methods_known, payment_rows
+from .conversation import record, reply
+from .followups import BOOKING, SIGN_IN, pending_followups
+from .validation import PAYMENTS, confirmed_payments, payment_rows
 
 PRIORITIES = ("Must have", "Should have", "Could have", "Won't have")
 ROOTS = {"Features", "Deliverables", "Objective"}
@@ -31,20 +32,32 @@ OPTIONS = {
     "Acceptance criteria": ["Client walkthrough", "User testing", "Agreed checklist review"],
 }
 
+MORE = {
+    "Features": "What else should people be able to do?",
+    "Deliverables": "Are there any other pages or deliverables you need?",
+    "Objective": "What else would you like this project to achieve?",
+}
+
 
 def questions(project, gaps):
     rows = active_rows(project)
     queue = []
     payments = payment_rows(project)
     has_payments = bool(confirmed_payments(project))
-    if has_payments:
-        if not payment_methods_known(rows):
-            queue.append(question("payment-methods", "Technical constraints",
-                                  "Which payment methods must customers be able to use?", "multi",
-                                  ["Cards", "UPI", "Bank transfer"], parent="payments"))
-    elif payments and not any(row["status"] == "Confirmed" for row in payments):
-        queue.append(question("payment-required", "Features", "Should the first release accept online payments?",
+    if not has_payments and payments and not any(row["status"] == "Confirmed" for row in payments):
+        queue.append(question("payment-required", "Features", "Should customers be able to pay online?",
                               "yesno", ["Yes", "No"], target=payments[0]["id"]))
+    later = []
+    for followup in pending_followups(project["rows"]):
+        if followup["id"] != "payment-methods" and "Technical constraints" in project.get("not_applicable", {}):
+            continue
+        # Review the core request before asking about sign-in from the original wording.
+        if followup["id"] == "login-method" and not any(
+            r.get("question") and r["field"] == "Features" for r in rows
+        ):
+            later.append(followup)
+        else:
+            queue.append(followup)
     for gap in sorted(gaps, key=lambda f: (f["name"] not in ROOTS, -f["weight"])):
         field = gap["name"]
         unclear = [r for r in rows if r["field"] == field and r["status"] == "Unclear"]
@@ -55,11 +68,15 @@ def questions(project, gaps):
                 queue.append(question("clarify-"+row["id"], field,
                                       "What should the brief record for this "+field.lower()+" decision?",
                                       target=row["id"]))
-        elif not any(r.get("question") == "field-"+field for r in rows):
+        elif field in ROOTS or not any(r.get("question") == "field-"+field for r in rows):
             prompt = gap["question"]
-            if gap["status"] == "Partial":
-                prompt = "What else, if anything, should be recorded for "+field.lower()+"?"
+            if gap["status"] == "Partial" and field in MORE:
+                prompt = MORE[field]
+            if field == "Technical constraints" and any(q.get("parent") for q in queue + later):
+                continue
             queue.append(question("field-"+field, field, prompt))
+    at = next((i for i,q in enumerate(queue) if q["field"] not in ROOTS and not q.get("parent")), len(queue))
+    queue[at:at] = later
     for q in queue:
         field = q["field"]
         if q["mode"] != "text" or field not in OPTIONS:
@@ -68,10 +85,7 @@ def questions(project, gaps):
         known = " ".join(r["quote"] for r in rows if r["field"] == field and r["status"] == "Confirmed")
         if q["target"]:
             q["prompt"] = next(g["question"] for g in gaps if g["name"] == field)
-        if field == "Features" and re.search(r"\bbooking(s)?\b", known, re.I):
-            q["prompt"] = "What kind of booking should visitors be able to make?"
-            options = ["Appointment booking", "Table reservation", "Class booking", "Room booking"]
-        elif field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
+        if field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
             q["prompt"] = "What should the redesign improve most?"
             options = ["Refresh the visual identity", "Improve mobile usability", "Simplify navigation", "Increase enquiries"]
         elif field == "Budget" and known:
@@ -80,9 +94,17 @@ def questions(project, gaps):
             options = ["Home page", "About page", "Services page", "Gallery page", "Contact page"]
         excluded = {r["quote"].casefold() for r in project["rows"]
                     if r["field"] == field and r["status"] == "Excluded"}
+        if field == "Features" and not q["target"]:
+            decided = " ".join([known, *excluded])
+            for label, pattern in [("Online payments", PAYMENTS), ("Booking", BOOKING), ("Customer login", SIGN_IN)]:
+                if pattern.search(decided):
+                    excluded.add(label.casefold())
         q.update(mode="multi" if field in ("Features", "Deliverables", "Audience") else "single",
                  options=[v for v in options if v.lower() not in known.lower() and v.casefold() not in excluded])
     skipped = project.get("deferred", {})
+    preferred = project.get("revisit")
+    if preferred:
+        queue.sort(key=lambda q: q["id"] != preferred)
     return [dict(q, deferred=skipped.get(q["id"])) for q in queue]
 
 
@@ -91,48 +113,8 @@ def apply_action(project, action, state):
     rows = project["rows"]
     row = next((r for r in rows if r["id"] == key), None)
     text = action.text.strip()
-    if kind in ("answer","defer","revisit","finish-field"):
-        q = next((q for q in state["interview"] if q["id"] == key), None)
-        if not q:
-            raise ValueError("This question has changed. Review the current interview.")
-        deferred = project.setdefault("deferred", {})
-        if kind == "defer":
-            if text not in ("Skip","Not sure","Decide later"):
-                raise ValueError("Choose a deferral reason.")
-            deferred[key] = text
-            return
-        deferred.pop(key, None)
-        if kind == "revisit":
-            return
-        if kind == "finish-field":
-            matches = [r for r in active_rows(project) if r["field"] == q["field"]]
-            if not key.startswith("field-") or not matches or any(r["status"] != "Confirmed" for r in matches):
-                raise ValueError("Review the individual requirements before completing this field.")
-            project["reviewed"].append(q["field"])
-            project["sources"].append(dict(id=uuid.uuid4().hex, type="field review",
-                                           text="Confirmed existing scope for "+q["field"]))
-            return
-        options = list(dict.fromkeys(action.choices))
-        if any(choice not in q["options"] for choice in options) or (q["mode"] != "multi" and len(options)>1):
-            raise ValueError("Choose a listed answer or enter your own wording.")
-        answer = ", ".join([*options, *([text] if text else [])])
-        if not answer:
-            raise ValueError("Enter or select an answer.")
-        if answer.lower().strip(".!? ") in ("not sure","unsure","skip","decide later","i don't know","tbd","to be confirmed"):
-            deferred[key] = "Not sure"
-            return
-        if key == "payment-required" and options:
-            answer = ("Online payments are required." if options[0]=="Yes" else "Online payments are excluded.") + (" "+text if text else "")
-        if key == "payment-methods":
-            answer = "Payment methods: "+answer
-        row = next((r for r in rows if r["id"] == q["target"]), None)
-        mode = "Reviewed answer transcript" if action.input_mode == "voice" else "Questionnaire answer"
-        record(project, row, q["field"], answer, key, q["parent"], mode, q["prompt"])
-        if key == "payment-required" and options == ["No"]:
-            changed = next(r for r in rows if r.get("question")==key)
-            changed.update(status="Excluded", priority="Won't have")
-        if key.startswith("field-") and action.complete and q["field"] not in project["reviewed"]:
-            project["reviewed"].append(q["field"])
+    if kind in ("answer", "edit-answer", "defer", "revisit", "finish-field"):
+        reply(project, action, state)
     elif kind == "add-feature":
         option = next((o for o in feature_options(state) if o["key"] == key and not o["selected"]), None)
         if not option:
@@ -188,22 +170,4 @@ def apply_action(project, action, state):
             project["reviewed"].remove(row["field"])
     else:
         raise ValueError("Unknown scope action.")
-
-
-def record(project, row, field, text, key, parent, kind, prompt=None):
-    source = uuid.uuid4().hex
-    project.setdefault("sources", []).append(dict(id=source, type=kind, text=text, prompt=prompt))
-    if row is None:
-        row = dict(id=uuid.uuid4().hex)
-        project["rows"].append(row)
-    row.update(field=field, quote=text, start=0, end=len(text), source=source,
-               question=key, parent=parent, status="Confirmed")
-    project.setdefault("not_applicable",{}).pop(field,None)
-    return row
-
-
-def reconcile(project, evidence_rows):
-    if not confirmed_payments(dict(project, rows=evidence_rows)):
-        project["rows"] = [r for r in project["rows"] if r.get("parent") != "payments"]
-        project.get("deferred",{}).pop("payment-methods",None)
 

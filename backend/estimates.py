@@ -25,7 +25,7 @@ CATALOGUE = [
     (r"\b(?:web\s*site|web app)\b", "Website shell", 8, 14),
     (r"\b(?:password recovery|password reset)\b", "Password recovery", 4, 8),
     (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),
-    (r"\b(?:online payments?|payment gateway|accept payments?)\b", "Online payments", 12, 24),
+    (r"\b(?:online payments?|pay online|payment gateway|accept payments?)\b", "Online payments", 12, 24),
     (r"\b(?:booking|book an? (?:appointment|slot))\b", "Booking", 10, 20),
     (r"\bcontact form\b", "Contact form", 3, 6),
     (r"\blive chat\b", "Live chat", 4, 8),
@@ -176,7 +176,7 @@ def item_estimate(row, saved):
 EXTRAS = {
     "login": ("Customer login", r"login|log in|sign[ -]?in|registration|accounts?"),
     "booking": ("Online booking", r"book(?:ing)?s?|reservations?|appointments?"),
-    "payments": ("Online payments", r"payments?|checkout"),
+    "payments": ("Online payments", r"payments?|pay online|checkout"),
     "chat": ("Live chat", r"chat|chatbot"),
 }
 

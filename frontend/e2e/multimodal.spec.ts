@@ -88,7 +88,7 @@ test('speech is opt-in, transcripts are editable, and the question plays on requ
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Clarify',exact:true}).click();
   await page.getByRole('button',{name:'Read question aloud'}).click();
-  await expect(page.locator('html')).toHaveAttribute('data-spoken-question',/features/);
+  await expect(page.locator('html')).toHaveAttribute('data-spoken-question','What else should people be able to do?');
   await page.getByText('Voice input',{exact:true}).click();
   await page.getByLabel('Allow browser speech processing').check();
   await page.getByRole('button',{name:'Push to talk'}).click();

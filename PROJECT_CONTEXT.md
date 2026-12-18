@@ -433,3 +433,7 @@ Replaced presentation cards with HTML/CSS visual references. The local library n
 ### Round 3 update — Forgotten Requirements Finder
 
 Implemented the second improvement from the Round 2 submission in Review and the Suggested sidebar. The Finder checks for missing items using local online store, booking, portfolio and business website templates. Users can override automatic English keyword matching. Explicit decisions store the question and wording as evidence. Deferred items and the template choice persist separately from the scope revision. Only accepted suggestions become confirmed work. Codex assisted development and testing, with TasteSkill 2.6 guidance for the interface. No new runtime dependencies or external processing were added.
+
+### Round 3 update — Conversational Grill Me
+
+The third improvement from the Round 2 submission is implemented in Clarify. The interview records question wording, selected options, text and deferrals with the draft sources. Editing an active turn creates fresh evidence while retaining earlier turns. Local rules revisit dependent decisions about payments, sign-in, booking type and booking confirmation. Unrelated answers remain in scope. Users can still review transcripts or respond by typing. Codex assisted implementation and verification, with TasteSkill 2.6 guidance for the conversation layout. The judging guide includes scenarios and verification steps.

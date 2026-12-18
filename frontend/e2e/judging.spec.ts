@@ -17,8 +17,9 @@ test('a judge can take one request from evidence through approved PDF', async ({
 
   await page.getByRole('button',{name:'Clarify your idea'}).click();
   await expect(page.getByRole('heading',{name:'Let’s clarify your idea'})).toBeVisible();
-  for(const field of ['features','deliverables','objective']){
-    await expect(page.getByRole('heading',{name:'What else, if anything, should be recorded for '+field+'?'})).toBeVisible();
+  for(const prompt of ['What else should people be able to do?',
+    'Are there any other pages or deliverables you need?', 'What else would you like this project to achieve?']){
+    await expect(page.getByRole('heading',{name:prompt})).toBeVisible();
     await page.getByRole('button',{name:'Nothing else to add'}).click();
   }
   await page.getByRole('button',{name:'Decide later'}).click();

@@ -2,6 +2,7 @@
 from .directions import directions
 import re
 from .finder import find_missing
+from .conversation import history
 from .interview import active_rows, questions
 from .validation import check_evidence, clauses, criteria, effective_rows, validate
 from .visuals import reference_summary, superseded, visual_view
@@ -11,7 +12,7 @@ from .estimates import calculate, estimate_lines
 FIELDS = [
     ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "Which functions must the first release support?", r"\b(?:login|log in|sign in|payments?|booking|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
     ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
@@ -145,7 +146,7 @@ def report(project):
                 directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
-                interview=interview, finder=finder, suggestions=suggestions,
+                interview=interview, conversation=history(project, interview), finder=finder, suggestions=suggestions,
                 blockers=blockers, brief="\n\n".join(brief),
                 checklist="\n".join("☐ "+s for s in dict.fromkeys(checklist)) or ABSENT,
                 questions="\n".join(f"{i}. {prompt}" for i,(_,prompt) in enumerate(prompts[:5],1)))

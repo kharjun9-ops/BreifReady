@@ -41,6 +41,13 @@ Optional demonstrations use separate browser profiles. Ask about an ambiguous pa
 3. In Export, check the returns page in the checklist, the admin panel under exclusions and the absence of deferred shipping from confirmed work. In Review, inspect the accepted item’s evidence.
 4. Use the project type menu to explore a booking site or portfolio. Changing templates keeps the client’s existing scope and filters the questions. English keywords and a limited catalogue can miss unusual requests.
 
+## Demonstrate Conversational Grill Me
+
+1. In a fresh workspace, enter “Build a website for my shop. Maybe online payments?” Select **Clarify**, choose **Yes** and confirm. Pick **UPI** and **Cards** in the follow-up and confirm again.
+2. Reload, return to Clarify and edit the first answer to **No**. Expand the history. The original answer is marked Replaced and its payment methods are no longer active. Verify that Export omits the methods from the brief and checklist.
+3. Edit the answer back to **Yes**. Verify that payment methods need a new answer. Choose **Not sure** and use **Revisit** under Questions for later.
+4. For another branch, start with a website request, choose **Booking**, then **Class booking** and **Staff approval**. Edit the booking type to **Room booking**. BriefReady asks again how to confirm the booking.
+
 ## Architecture and trade-offs
 
 ```mermaid
@@ -80,6 +87,8 @@ The browser walkthrough saves `judge-approved.pdf` in its Playwright results dir
 **Local verification on 12 December 2026.** The production build, 29 backend tests and 13 Edge browser tests passed with the seven-step workspace. Checks included keyboard navigation at 320px, returning to the original request, expanding the score, exporting a draft or approved PDF, and clearing approval and export markers after edits.
 
 **Local verification on 19 December 2026.** The production build, 57 backend tests and 20 Edge browser tests passed. Finder checks covered matching, exclusions, decisions across reloads, stale tabs, approval, keyboard focus and a 320px layout. The backend run reported a Starlette warning about the HTTPX test client. These results apply to the local build.
+
+**Conversational Grill Me verification on 19 December 2026.** The production build, 63 backend tests and 22 Edge browser tests passed. Checks covered editing saved turns, reopening dependent questions, preserving unrelated replies, deferring uncertain answers, approval invalidation, keyboard focus, the mobile thread and the approved PDF walkthrough. Speech tests use a simulated browser speech service. The Starlette test client still reports its HTTPX deprecation warning.
 
 ## Disclosures and remaining work
 
