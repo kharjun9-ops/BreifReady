@@ -442,6 +442,16 @@ The third improvement from the Round 2 submission is implemented in Clarify. The
 
 Visual preferences belong in the separate Design step. Clarify skips visual questions and choices, including those deferred in older drafts. Earlier design decisions remain in the saved evidence and scope. For existing sites, Clarify can still ask what visitors should be able to accomplish.
 
+### Automatic topic completion
+
+Clarify now uses a single answer confirmation. The server derives completion from current, evidence-linked topic answers and corrections on every load and edit. This includes older replies saved without a completion flag or conversation history. Original extractions and follow-up answers alone do not close a whole topic. Unclear wording, deferred answers, open follow-ups, unresolved validation findings and pending expected results keep the affected topics open. The existing weights and final approval rules still apply. Recalculation leaves saved evidence, revisions and approval snapshots unchanged.
+
 ### Pending decision shortcuts
 
 The sidebar and final approval checklist link open decisions to Review, Clarify or Approve. A deferred question can be opened without saving an answer. Payment dependencies open the corresponding decision field, and the feature check opens the next unreviewed expected result. When all remaining decisions belong in Approve, the sidebar displays “Pending approval decisions”.
+
+### Customer estimate
+
+Estimate now opens with cost, time in whole working days and a short list of included items. It separates work awaiting a price and labels sample figures. Optional features, developer settings, priorities and project details are available on demand. Continue to approval opens the review step. The server still calculates the original estimate and PDF ranges.
+
+The customer can keep a stated amount, use the upper end of a fully priced estimate, or set a different budget. The server prices distinct interview feature selections together using existing effort ranges. Incomplete pricing, mixed currencies and ambiguous amounts suppress automatic comparisons. The sample rate stays illustrative. A revision-checked budget decision updates evidence, the Budget topic and the brief while preserving the original request and prior approval snapshot. The progress checkmarks are separate from the weighted score. The completeness breakdown links an unfinished Budget directly to Estimate.

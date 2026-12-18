@@ -17,6 +17,10 @@ export function blockerLabel(name:string){
 
 function completedSteps(draft:Draft, exported:boolean):Record<Step,boolean>{
   const design = draft.fields.find(field => field.name === 'Design');
+  const budget = draft.fields.find(field => field.name === 'Budget');
+  const {preview} = draft.estimate;
+  const budgetReviewed = budget?.status === 'Not applicable' ||
+    (budget?.status === 'Complete' && preview.budget.amount !== null);
   return {
     Describe: true,
     Review: draft.fields.some(field => field.status === 'Complete')
@@ -24,7 +28,8 @@ function completedSteps(draft:Draft, exported:boolean):Record<Step,boolean>{
       && !draft.validation.some(issue => issue.category === 'Evidence'),
     Clarify: draft.interview.length === 0,
     Design: draft.visuals.approved || design?.status === 'Complete' || design?.status === 'Not applicable',
-    Estimate: Boolean(draft.estimate.cost && draft.estimate.duration && draft.estimate.status !== 'partial'),
+    Estimate: Boolean(preview.cost && preview.days && draft.estimate.status !== 'partial' &&
+      (!preview.sample || budgetReviewed)),
     Approve: draft.approval.current,
     Export: exported,
   };
@@ -44,7 +49,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
   const guidance:Record<Step,string> = {
     Describe:'Read your original request.',
     Review:'Check the details and correct anything we missed.',
-    Clarify:'Grill Me updates your brief as you answer. You can edit your replies anytime.',
+    Clarify:'Topics finish automatically as you answer. You can edit your replies anytime.',
     Design:'Choose a style, customise each page and save your choices.',
     Estimate:'Check how your choices affect cost and delivery time.',
     Approve:'Check the requirements before approving this revision.',
@@ -64,9 +69,12 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
       </button>}
     </div>
     {draft && <div id="score-details" hidden={!expanded}>
-      <p>Each topic has a weight. Partial details count for half, complete details count in full, and topics that don’t apply are left out.</p>
+      <p>Clear answers earn full points once you’ve resolved any follow-up questions and checks. Partial topics earn half their points. Topics that don’t apply are left out.</p>
       {draft.fields.map(field=><div className="line" key={field.name}>
-        <span>{fieldLabel(field.name)} <small>{field.status}</small></span>
+        <span>{fieldLabel(field.name)} <small>{field.status}</small>
+          {field.name==='Budget'&&current!=='Estimate'&&['Missing','Partial'].includes(field.status)&&
+            <button className="link" onClick={()=>{setExpanded(false);navigate('Estimate')}}>Review budget</button>}
+        </span>
         <b>{field.status==='Not applicable'?'Excluded from score':(field.weight*field.value)+' / '+field.weight}</b>
       </div>)}
     </div>}

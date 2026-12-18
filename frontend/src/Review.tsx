@@ -91,9 +91,9 @@ export function Review(props:Props){
     </section>
     <section className="review-group final-review">
       <h3>Final approval</h3>
-      <div className="row"><h4>Indicative estimate</h4><button onClick={props.estimate}>Review assumptions</button></div>
+      <div className="row"><h4>Budget and estimate</h4><button onClick={props.estimate}>Review estimate</button></div>
       {current&&!latest?.estimate?<small>This approved revision has no recorded estimate.</small>:
-        <EstimateSummary estimate={current&&latest?.estimate?latest.estimate:draft.estimate}/>}
+        <EstimateSummary customer estimate={current&&latest?.estimate?latest.estimate:draft.estimate}/>}
       {current&&latest?<p className="approval-status">Revision {latest.revision} approved on <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time>.</p>:
       <>
         {!eligible&&<PendingDecisions draft={draft} busy={busy} open={props.open} final/>}

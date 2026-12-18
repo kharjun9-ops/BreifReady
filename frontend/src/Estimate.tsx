@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {Draft, Row} from './main';
 import './estimate.css';
 
@@ -14,8 +14,12 @@ type Effort = {
 };
 type Price = {cost:Range<number>|null; days:Range<number>|null};
 type Extra = Price & {key:string; label:string; selected:string|null};
+type BudgetPlan = {
+  currency:string; amount:string|null; suggested:number|null; previous:string[]; terms:string[];
+  fit:'below'|'covers'|'within'|null;
+};
 export type Estimate = {
-  preview:Price & {sample:boolean; extras:Price|null; items:Record<string,Price>; options:Extra[]};
+  preview:Price & {sample:boolean; extras:Price|null; items:Record<string,Price>; options:Extra[]; budget:BudgetPlan};
   model:string; revision:number; assumptions_version:number; status:string;
   assumptions:Assumptions; items:Effort[]; warnings:string[]; effort:Range<number>|null;
   cost:Range<number>|null; duration:Range<number>|null; client:{budget:string[];deadline:string[]};
@@ -39,7 +43,17 @@ function formatted(value:Range<number>|null, unit='', currency?:string){
   return unit?bounds+' '+unit:bounds;
 }
 
-export function EstimateSummary({estimate}:{estimate:Estimate}){
+export function EstimateSummary({estimate,customer=false}:{estimate:Estimate;customer?:boolean}){
+  const {preview}=estimate;
+  if(customer&&preview)return <>
+    <div className="estimate-metrics">
+      <div><small>Your budget</small><strong>{estimate.client.budget.join(' · ')||'To be confirmed'}</strong></div>
+      <div><small>{estimate.status==='partial'?'Cost of priced items':'Estimated cost'}</small>
+        <strong>{priceRange(preview,estimate.assumptions.currency)}</strong></div>
+      <div><small>Time needed</small><strong>{workingDays(preview)}</strong></div>
+    </div>
+    {preview.sample&&preview.cost&&<small>The rough estimate uses a sample rate. The brief keeps your budget and leaves the final price for your developer to confirm.</small>}
+  </>;
   return <div className="estimate-metrics">
     <div><small>Effort</small><strong>{formatted(estimate.effort,'hours')}</strong></div>
     <div><small>Indicative cost</small><strong>{formatted(estimate.cost,'',estimate.assumptions.currency)}</strong></div>
@@ -83,67 +97,171 @@ function Priorities({rows,busy,onPriority}:{rows:Row[];busy:boolean;onPriority:P
 type EstimateProps = {
   draft:Draft;
   busy:boolean;
+  navigate:(step:'Review'|'Approve')=>void;
   onPriority:PriorityChange;
   toggle:(option:Extra)=>Promise<void>;
+  saveBudget:(amount:string,currency:string)=>Promise<boolean>;
   save:(data:EstimateInputs)=>Promise<boolean>;
 };
 
-function ClientEstimate({draft,busy,toggle}:Pick<EstimateProps,'draft'|'busy'|'toggle'>){
-  const {preview,items,assumptions}=draft.estimate;
+function priceRange({cost}:Price,currency:string){
+  if(!cost)return 'To be confirmed';
+  const money=new Intl.NumberFormat(currency==='INR'?'en-IN':undefined,{
+    style:'currency',currency,maximumFractionDigits:0
+  });
+  return money.format(cost.low)+(cost.high===cost.low?'':' – '+money.format(cost.high));
+}
+
+function workingDays(value:Price){
+  if(!value.days)return 'To be confirmed';
+  const low=Math.ceil(value.days.low), high=Math.ceil(value.days.high);
+  return formatted({low,high},low===1&&high===1?'working day':'working days');
+}
+
+function ScopeList({items}:{items:Effort[]}){
+  const list=(rows:Effort[])=><ul className="included-work">
+    {rows.map(item=><li key={item.id}>{item.text}</li>)}
+  </ul>;
+  return <>
+    {list(items.slice(0,3))}
+    {items.length>3&&<details>
+      <summary>Show {items.length-3} more</summary>
+      {list(items.slice(3))}
+    </details>}
+  </>;
+}
+
+type BudgetProps = Pick<EstimateProps,'draft'|'busy'|'saveBudget'>;
+
+function CustomerBudget({draft,busy,saveBudget}:BudgetProps){
+  const {budget}=draft.estimate.preview;
+  const status=draft.fields.find(field=>field.name==='Budget')?.status;
+  const confirmed=status==='Complete'&&budget.amount!==null;
+  const skipped=status==='Not applicable';
+  const suggested=skipped?null:budget.suggested;
+  const value=budget.amount??suggested?.toString();
+  const [input,setInput]=useState<string|null>(null);
+  const section=useRef<HTMLDivElement>(null);
+  const money=new Intl.NumberFormat(budget.currency==='INR'?'en-IN':undefined,{
+    style:'currency',currency:budget.currency,minimumFractionDigits:0,maximumFractionDigits:2
+  });
+  function close(){
+    setInput(null);
+    section.current?.focus({preventScroll:true});
+  }
+  async function confirm(amount:string){
+    if(await saveBudget(amount,budget.currency))close();
+  }
+  const note=budget.fit==='covers'?'Your budget covers the estimated cost.':
+    budget.fit==='within'?'The final cost could be higher than your budget.':
+    budget.fit==='below'?'Your budget is below the estimate. You can still keep it.':
+    !budget.amount&&suggested?'This covers the high end of the estimate.':
+    budget.currency!==draft.estimate.assumptions.currency?'Your budget and the estimate use different currencies.':null;
+  return <div className="customer-budget" ref={section} tabIndex={-1} role="group"
+    aria-labelledby={input===null?'budget-heading':undefined}>
+    {input===null?<div className="budget-row">
+      <div>
+        <h3 id="budget-heading">{confirmed?'Budget confirmed':!budget.amount&&suggested?'Suggested budget':'Your budget'}</h3>
+        {value&&<strong>{money.format(Number(value))}</strong>}
+        {skipped&&<p>Marked as not applicable.</p>}
+        {!!budget.previous.length&&<p>{budget.previous.join(' / ')}</p>}
+        {!!budget.terms.length&&<p>{budget.terms.join(' / ')}</p>}
+        {note&&<p>{note}</p>}
+        {!value&&!skipped&&!budget.previous.length&&<p>You can set a spending limit now or decide later.</p>}
+      </div>
+      <div className="budget-actions">
+        {value&&!confirmed&&<button className="primary" disabled={busy} onClick={()=>void confirm(value)}>
+          {budget.amount?'Confirm budget':'Use this budget'}
+        </button>}
+        <button disabled={busy} className={value&&!confirmed?'link':''} onClick={()=>setInput(value??'')}>
+          {value||budget.previous.length?'Change budget':'Set a budget'}
+        </button>
+      </div>
+    </div>:<form onSubmit={event=>{event.preventDefault();void confirm(input)}} data-dirty={input!==(value??'')}>
+      <label htmlFor="budget-amount">Your budget ({budget.currency})</label>
+      <div className="budget-row">
+        <input autoFocus id="budget-amount" type="number" inputMode="decimal" required min="0.01" max="1000000000"
+          step="0.01" value={input} onChange={event=>setInput(event.target.value)} disabled={busy}
+          onKeyDown={event=>{if(event.key==='Escape')close()}}/>
+        <div className="budget-actions">
+          <button disabled={busy} className="primary">Save budget</button>
+          <button disabled={busy} type="button" className="link" onClick={close}>Cancel</button>
+        </div>
+      </div>
+      {suggested&&Number(input)!==suggested&&<button disabled={busy} type="button" className="link"
+        onClick={()=>setInput(String(suggested))}>Use suggested {money.format(suggested)}</button>}
+      {!!budget.previous.length&&<p>This will replace the previous budget of {budget.previous.join(' / ')}.</p>}
+      <p>Changing your budget won’t change the estimated cost.</p>
+    </form>}
+    {draft.approval.current&&(!confirmed||input!==null)&&<p>Saving a budget will reopen your brief for approval.</p>}
+  </div>;
+}
+
+function ClientEstimate({draft,busy,toggle,navigate,saveBudget}:BudgetProps & Pick<EstimateProps,'toggle'|'navigate'>){
+  const {preview,items,assumptions,comparison}=draft.estimate;
   const [pending,setPending]=useState<string|null>(null);
   async function choose(option:Extra){
     setPending(option.key);
     try{await toggle(option)}finally{setPending(null)}
   }
-  const included=items.filter(item=>!preview.options.some(o=>o.selected===item.id));
-  const partial=items.some(item=>!item.hours);
-  const money=new Intl.NumberFormat(assumptions.currency==='INR'?'en-IN':undefined,{
-    style:'currency',currency:assumptions.currency,maximumFractionDigits:0
-  });
-  function cost(value:Price){
-    const range=value.cost;
-    if(!range)return 'Cost pending';
-    return money.format(range.low)+(range.high===range.low?'':' – '+money.format(range.high));
-  }
-  function time(value:Price){
-    return value.days?formatted(value.days,value.days.high===1&&value.days.low===1?'working day':'working days'):'Time pending';
-  }
+  const included=items.filter(item=>item.hours);
+  const waiting=items.filter(item=>!item.hours);
+  const budgetPending=draft.fields.some(field=>field.name==='Budget'&&['Missing','Partial'].includes(field.status));
+
+  const budget=<CustomerBudget draft={draft} busy={busy} saveBudget={saveBudget}/>;
+  if(!items.length)return <div className="estimate-empty">
+    <h2>What would you like built?</h2>
+    <p>Confirm a feature or page in Review to see an estimate.</p>
+    <button className="primary" onClick={()=>navigate('Review')}>Review project details</button>
+    {budget}
+  </div>;
+
+  const hasNumbers=!!(preview.cost||preview.days);
+  const heading=!hasNumbers?'Estimate pending':preview.sample?'Rough estimate':'Your estimate';
   return <>
-    <h2>What will it cost?</h2>
-    <p>{preview.options.length?'Selecting a feature saves it to your brief and updates the estimate.':'Based on your confirmed features and deliverables.'}</p>
-    <div className="price-layout">
-      <div>
-        <h3>Included in your project</h3>
-        {!included.length&&<p>Confirm your project details in Review to see an estimate.</p>}
-        {included.map(item=><div className="price-row" key={item.id}>
-          <span>{item.text}</span>
-          <small>{item.hours?cost(preview.items[item.id])+' · '+time(preview.items[item.id]):'Needs team review'}</small>
-        </div>)}
-        {!!preview.options.length&&<fieldset disabled={busy} className="feature-options">
-          <legend>Optional features</legend>
-          {preview.options.map(option=><label key={option.key} className="price-row">
-            <span><input type="checkbox" aria-label={option.label} checked={pending===option.key?!option.selected:!!option.selected}
-              onChange={()=>void choose(option)}/>{option.label}</span>
-            <small>{option.cost?'+':''}{cost(option)} · {option.days?'+':''}{time(option)}</small>
+    <div className="price-card" aria-busy={busy} role="status" aria-atomic="true">
+      <h2>{heading}{hasNumbers&&waiting.length>0?' for part of your project':''}</h2>
+      {hasNumbers&&<dl>
+        <div><dt>Cost</dt><dd>{priceRange(preview,assumptions.currency)}</dd></div>
+        <div><dt>Time needed</dt><dd>{workingDays(preview)}</dd></div>
+      </dl>}
+      <p>{!hasNumbers?'Your developer still needs to confirm the price and timeline.':
+        preview.sample?'Based on your choices and a sample rate. Your developer will confirm the final price.':
+        !preview.cost?'Your developer still needs to confirm the cost.':
+        !preview.days?'Your developer still needs to confirm the timeline.':
+        'The final price and timing may change as you confirm the details.'}</p>
+      {comparison.deadline&&<p>{comparison.deadline}.</p>}
+    </div>
+    {budget}
+    {!!included.length&&<div className="estimate-included">
+      <h3>{hasNumbers?'What’s included':'Your confirmed work'}</h3>
+      <ScopeList items={included}/>
+    </div>}
+    {!!waiting.length&&<div className="estimate-waiting">
+      <h3>{hasNumbers?'Not yet included in the price':'Waiting for a price'}</h3>
+      <ScopeList items={waiting}/>
+      <p>Your developer needs to price this work to complete the estimate.</p>
+    </div>}
+    <div className="estimate-next">
+      {!!preview.options.length&&<details className="optional-work">
+        <summary>Optional features</summary>
+        <fieldset disabled={busy} className="feature-options">
+          <legend>Choose any extras you want. Changes save automatically.</legend>
+          {preview.options.map(option=><label key={option.key}>
+            <input type="checkbox" aria-label={option.label}
+              checked={pending===option.key?!option.selected:!!option.selected}
+              onChange={()=>void choose(option)}/>
+            <span>{option.label}</span>
+            <small>{option.selected?'Included':option.cost?'+ '+priceRange(option,assumptions.currency):'Price pending'}</small>
           </label>)}
-        </fieldset>}
-      </div>
-      <div>
-        <div className="price-card" aria-busy={busy} role="status" aria-live="polite" aria-atomic="true">
-          <span>{preview.sample?'Example estimate':'Your estimate'}{partial?' · Partial':''}</span>
-          <strong>{cost(preview)}</strong>
-          <span>{time(preview)}</span>
-          {preview.extras&&<div>Selected extras<br/>{cost(preview.extras)} · {time(preview.extras)}</div>}
-        </div>
-        <p className="price-note">{preview.sample?'Example only. The team must set rates and timing for these figures to appear in the brief.':'Planning estimate only. Timing assumes a five-day working week.'}</p>
-        {partial&&<p className="block">Items needing team review are left out of this total.</p>}
-        {!!draft.blockers.length&&<small>Open decisions may change the estimate.</small>}
-      </div>
+        </fieldset>
+      </details>}
+      <button className={budgetPending?'':'primary'} disabled={busy} onClick={()=>navigate('Approve')}>Continue to approval</button>
     </div>
   </>;
 }
 
-export function Estimates({draft,busy,onPriority,save,toggle}:EstimateProps){
+export function Estimates({draft,busy,onPriority,save,saveBudget,toggle,navigate}:EstimateProps){
   const estimate=draft.estimate;
   const [assumptions,setAssumptions]=useState(estimate.assumptions);
   // Scope edits can add or remove rows while rate and effort edits are still unsaved.
@@ -171,7 +289,7 @@ export function Estimates({draft,busy,onPriority,save,toggle}:EstimateProps){
       items:onlyOverrides});
   }
   return <div className="estimate-workspace">
-    <ClientEstimate draft={draft} busy={busy} toggle={toggle}/>
+    <ClientEstimate draft={draft} busy={busy} toggle={toggle} navigate={navigate} saveBudget={saveBudget}/>
     <details className="developer-estimate">
     <summary>Developer settings and priorities</summary>
     {estimate.preview.sample&&<p>Example pricing uses ₹500 per hour and 25 productive hours per week. Enter the team’s own assumptions below to replace it.</p>}

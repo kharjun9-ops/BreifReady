@@ -150,3 +150,106 @@ def test_client_preview_uses_team_settings_and_respects_existing_decisions(clien
 
 def test_nonwebsite_does_not_offer_website_features(client):
     assert not create(client, "Create a printed report.")["estimate"]["preview"]["options"]
+
+
+def set_budget(client, state, amount, currency="INR", expected=200):
+    response = client.post("/api/budget", json=dict(revision=state["revision"], currency=currency, amount=amount))
+    assert response.status_code == expected, response.text
+    return response.json()
+
+
+def test_automatic_budget_uses_priced_scope_and_never_sets_client_limit_implicitly(client):
+    state = create(client, "Create a website. Require login.")
+    preview = state["estimate"]["preview"]
+    assert preview["budget"]["suggested"] == 13000
+    assert preview["budget"]["amount"] is None
+    assert "Budget: To be confirmed" in state["brief"]
+    saved = set_budget(client, state, "13000")
+    assert saved["score"] == state["score"] + 10
+    assert saved["estimate"]["cost"] is None
+    assert saved["estimate"]["preview"]["cost"] == preview["cost"]
+    assert "Budget: ₹13,000" in saved["brief"]
+    assert not any(q["field"] == "Budget" for q in saved["interview"])
+    assert set_budget(client, saved, "13000.00")["revision"] == saved["revision"]
+    set_budget(client, state, "10000", expected=409)
+    changed = set_budget(client, saved, "6500.25")
+    assert changed["estimate"]["preview"]["budget"]["fit"] == "below"
+    assert changed["estimate"]["client"]["budget"] == ["₹6,500.25"]
+    assert changed["estimate"]["preview"]["cost"] == preview["cost"]
+    assert changed["score"] == saved["score"]
+    assert client.get("/api/draft").json()["estimate"] == changed["estimate"]
+    assert {s["text"] for s in changed["sources"]} >= {"₹13,000", "₹6,500.25"}
+    row = next(r for r in changed["rows"] if r["field"] == "Budget")
+    assert changed["evidence"][row["id"]]["state"] == "linked"
+    team = save(client, changed, dict(hourly_rate=1000, hours_per_week=20, external_charges=100))
+    assert team["estimate"]["preview"]["budget"]["suggested"] == 26100
+    assert team["estimate"]["client"]["budget"] == ["₹6,500.25"]
+
+
+def test_budget_prices_combined_interview_picks_but_not_ambiguous_free_text(client):
+    state = create(client, "Create a website.")
+    state = client.post("/api/scope", json=dict(revision=state["revision"], kind="answer", key="field-Features",
+                                                choices=["Contact form", "Search", "Booking"])).json()
+    assert state["estimate"]["preview"]["cost"] == {"low": 13000, "high": 25000}
+    assert state["estimate"]["preview"]["budget"]["suggested"] == 25000
+    row = next(r for r in state["rows"] if r["field"] == "Features")
+    edited = client.patch("/api/draft", json=dict(revision=state["revision"], field="Features",
+                                                  row_id=row["id"], text="Search in the booking form.")).json()
+    assert edited["estimate"]["preview"]["budget"]["suggested"] is None
+
+
+def test_confirm_partial_budget_after_interview_keeps_terms_and_reopens_approval(client):
+    original = "Create a website. Require login. Our budget is ₹50,000."
+    state = create(client, original)
+    for field, text in (("Audience", "New customers"), ("Design", "Minimalist"),
+                        ("Deadline", "Within a month"), ("Content ownership", "Client supplies content"),
+                        ("Technical constraints", "Use existing hosting"), ("Acceptance criteria", "Client walkthrough")):
+        state = client.patch("/api/draft", json=dict(revision=state["revision"], field=field,
+                                                     text=text, complete=field == "Design")).json()
+    for field in ("Objective", "Features", "Deliverables"):
+        state = client.post("/api/scope", json=dict(revision=state["revision"], kind="finish-field",
+                                                    key="field-"+field)).json()
+    criterion = state["criteria"][0]
+    state = client.post("/api/review", json=dict(revision=state["revision"], kind="criterion",
+                                                 text=criterion["text"], key=criterion["row"])).json()
+    state = client.post("/api/scope", json=dict(revision=state["revision"], kind="answer",
+                                                key="field-Budget", choices=["Fixed cap"])).json()
+    assert state["estimate"]["preview"]["budget"]["amount"] == "50000"
+    approved = client.post("/api/review", json=dict(revision=state["revision"], kind="approve", reviewed=True)).json()
+    assert approved["approval"]["current"]
+    assert approved["score"] == 75
+    saved = set_budget(client, approved, 50000)
+    assert saved["original"] == original and saved["score"] == 80
+    assert saved["rows"] == approved["rows"]
+    assert not saved["approval"]["current"]
+    assert saved["approval"]["latest"] == approved["approval"]["latest"]
+    assert next(f for f in saved["fields"] if f["name"] == "Budget")["status"] == "Complete"
+    updated = set_budget(client, saved, 12000)
+    assert set(updated["estimate"]["client"]["budget"]) == {"₹12,000", "Fixed cap"}
+    assert updated["estimate"]["preview"]["budget"]["fit"] == "within"
+    assert "₹50,000" not in updated["brief"]
+
+
+def test_incomplete_costs_and_ambiguous_or_foreign_budgets_are_never_guessed(client):
+    state = create(client, "Create a website. Customers need a shopping cart. Our budget is USD 500.")
+    plan = state["estimate"]["preview"]["budget"]
+    assert plan["currency"] == "USD" and plan["amount"] == "500"
+    assert plan["fit"] is None and plan["suggested"] is None
+    set_budget(client, state, 1000, expected=422)
+    state = set_budget(client, state, 1000, currency="USD")
+    assert state["estimate"]["client"]["budget"] == ["USD 1,000"]
+    team = save(client, state, dict(currency="USD", hourly_rate=50, hours_per_week=20))
+    assert team["estimate"]["preview"]["budget"]["suggested"] is None
+    doubled = client.patch("/api/draft", json=dict(revision=team["revision"], field="Budget", text="USD 700")).json()
+    plan = doubled["estimate"]["preview"]["budget"]
+    assert plan["amount"] is None and plan["previous"] == ["USD 1,000", "USD 700"]
+    assert set_budget(client, doubled, "850", currency="USD")["estimate"]["client"]["budget"] == ["USD 850"]
+
+
+def test_budget_validation_and_ownership(client):
+    state = create(client, "Create a website.")
+    for amount in ("0", "-10", "0.001", "NaN", "1000000001", "perhaps"):
+        set_budget(client, state, amount, expected=422)
+    with TestClient(main.app, headers={"X-BriefReady": "workspace"}) as other:
+        set_budget(other, state, 1000, expected=404)
+    assert client.get("/api/draft").json()["revision"] == state["revision"]

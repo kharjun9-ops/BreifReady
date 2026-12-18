@@ -79,8 +79,8 @@
 .grill legend,.grill-composer>label {font-size:.92rem; font-weight:600; padding:0; margin:0 0 8px}
 .grill-options {gap:8px; margin-bottom:16px}
 .grill-options:empty {display:none}
-.grill .option,.grill-complete {display:flex; align-items:center; gap:8px; margin:0; font-weight:500}
 .grill .option {
+  display:flex; align-items:center; gap:8px; margin:0; font-weight:500;
   border:1px solid #9eb2a6;
   border-radius:9px;
   padding:8px 13px;
@@ -89,13 +89,12 @@
 }
 .grill .option:hover {background:#f1f6f0}
 .grill .option:has(:checked) {background:#e3f1e4; border-color:#256349; box-shadow:inset 0 0 0 1px #256349}
-.grill .option input,.grill-complete input {margin:0; width:17px; height:17px; flex:none}
+.grill .option input {margin:0; width:17px; height:17px; flex:none}
 .grill-composer {margin-top:16px}
 .grill-composer textarea {display:block; border-radius:9px 9px 0 0}
 .grill .voice-control {border:1px solid #9baa9d; border-top:none; margin:0; padding:0 12px; border-radius:0 0 9px 9px}
 .grill .voice-control summary {color:var(--green); font-size:.9rem}
 .grill .voice-control[open] {padding-bottom:12px}
-.grill-complete {font-size:.9rem; margin-top:14px; cursor:pointer}
 .grill-submit {margin-top:18px}
 .grill-submit button {min-height:44px; padding-inline:18px}
 .grill-later {gap:6px 18px; margin-top:8px}

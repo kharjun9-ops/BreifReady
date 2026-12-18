@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from backend import main
@@ -14,6 +16,114 @@ def action(client, state, kind, key, **data):
     res = client.post("/api/scope", json=dict(revision=state["revision"],kind=kind,key=key,**data))
     assert res.status_code == 200, res.text
     return res.json()
+
+
+def topic(state, name):
+    return next(f["status"] for f in state["fields"] if f["name"] == name)
+
+
+def test_saved_interview_answers_complete_on_load_without_rewriting_approval(client):
+    original = "Create a website. Require login. Our budget is ₹50,000."
+    state = client.post("/api/draft", json={"original": original}).json()
+    for field in ("Features", "Deliverables", "Objective"):
+        state = action(client, state, "finish-field", "field-" + field)
+    state = action(client, state, "answer", "login-method", choices=["One-time code"])
+    state = client.patch("/api/draft", json=dict(revision=state["revision"], field="Design",
+                                                 text="Minimalist", complete=True)).json()
+    state = client.post("/api/budget", json=dict(revision=state["revision"], amount=50000, currency="INR")).json()
+    replies = {"Audience": "Returning customers", "Deadline": "Within a month",
+               "Content ownership": "Client supplies content", "Technical constraints": "Use existing CMS",
+               "Acceptance criteria": "Client walkthrough"}
+    for field, choice in replies.items():
+        state = action(client, state, "answer", "field-" + field, choices=[choice], complete=False)
+    assert not state["interview"]
+    assert topic(state, "Acceptance criteria") == "Partial" and state["score"] == 95
+    assert not state["approval"]["eligible"]
+    criterion = state["criteria"][0]
+    state = client.post("/api/review", json=dict(kind="criterion", revision=state["revision"],
+                                                 key=criterion["row"], text=criterion["text"])).json()
+    assert state["score"] == 100 and not state["approval"]["current"]
+    assert "Open decisions" not in state["brief"]
+    state = client.post("/api/review", json=dict(kind="approve", revision=state["revision"], reviewed=True)).json()
+
+    # Recreate an already approved draft from before automatic scoring. Include
+    # an older reply that only has a linked question and no structured turn.
+    with main.connection() as db:
+        stored = json.loads(db.execute("SELECT data FROM drafts").fetchone()[0])
+        assert set(stored["reviewed"]).isdisjoint(replies)
+        answer = next(r for r in stored["rows"] if r["field"] == "Audience")
+        next(s for s in stored["sources"] if s["id"] == answer["source"]).pop("turn")
+        snapshot = stored["approval_log"][-1]
+        snapshot["score"] = 80
+        snapshot["brief"] += "\n\nOpen decisions (To be confirmed): " + ", ".join(replies)
+        db.execute("UPDATE drafts SET data=?", (json.dumps(stored),))
+    resumed = client.get("/api/draft").json()
+    assert resumed["score"] == 100 and all(topic(resumed, name) == "Complete" for name in replies)
+    assert resumed["revision"] == state["revision"] and resumed["approval"]["current"]
+    assert resumed["approval"]["latest"] == snapshot
+    assert not resumed["interview"] and not resumed["questions"]
+    assert "Open decisions" not in resumed["brief"]
+    with main.connection() as db:
+        assert json.loads(db.execute("SELECT data FROM drafts").fetchone()[0]) == stored
+
+
+def test_answered_topic_reopens_for_new_followups_and_closes_after_revisit(client):
+    state = client.post("/api/draft", json={"original": "Build a website."}).json()
+    state = action(client, state, "answer", "field-Technical constraints", choices=["Use existing hosting"])
+    assert topic(state, "Technical constraints") == "Complete"
+    state = action(client, state, "answer", "field-Features", choices=["Booking"])
+    assert topic(state, "Technical constraints") == "Partial"
+    state = action(client, state, "answer", "booking-kind", choices=["Class booking"])
+    state = action(client, state, "defer", "booking-confirmation", text="Decide later")
+    assert topic(state, "Technical constraints") == "Partial"
+    assert not any(q["id"] in ("field-Technical constraints", "field-Features") for q in state["interview"])
+    state = action(client, state, "revisit", "booking-confirmation")
+    state = action(client, state, "answer", "booking-confirmation", choices=["Instant confirmation"])
+    assert topic(state, "Technical constraints") == "Complete"
+    assert topic(state, "Features") == "Complete"
+
+
+def test_ambiguous_edited_or_removed_answers_do_not_keep_full_credit(client):
+    state = client.post("/api/draft", json={"original": "Build a website."}).json()
+    state = action(client, state, "answer", "field-Deadline", text="By 20 January 2027", input_mode="voice")
+    assert topic(state, "Deadline") == "Complete"
+    state = action(client, state, "edit-answer", state["conversation"][-1]["id"], text="Maybe soon")
+    assert topic(state, "Deadline") == "Partial"
+    assert "Maybe soon" not in state["brief"]
+    question = next(q for q in state["interview"] if q["field"] == "Deadline")
+    state = action(client, state, "answer", question["id"], choices=["Within two weeks"])
+    assert topic(state, "Deadline") == "Complete"
+    state = action(client, state, "remove", question["target"])
+    assert topic(state, "Deadline") == "Missing"
+    assert any(q["id"] == "field-Deadline" for q in state["interview"])
+
+
+def test_clear_amount_and_budget_preferences_are_distinct(client):
+    state = client.post("/api/draft", json={"original": "Build a website."}).json()
+    state = action(client, state, "answer", "field-Budget", choices=["Request a cost estimate first"])
+    assert topic(state, "Budget") == "Partial"
+    state = action(client, state, "edit-answer", state["conversation"][-1]["id"], text="₹25,000")
+    assert topic(state, "Budget") == "Complete"
+    state = action(client, state, "edit-answer", state["conversation"][-1]["id"], text="Not sure")
+    assert topic(state, "Budget") == "Missing"
+    assert any(q["id"] == "field-Budget" and q["deferred"] for q in state["interview"])
+
+
+def test_payment_dependencies_keep_feature_answer_partial_until_resolved(client):
+    state = client.post("/api/draft", json={"original": "Create a website."}).json()
+    state = action(client, state, "answer", "field-Features", choices=["Online payments"])
+    state = action(client, state, "answer", "payment-methods", choices=["Cards"])
+    assert topic(state, "Features") == "Partial"
+    assert not any(q["id"] == "field-Features" for q in state["interview"])
+    for key, text in (("payment-provider", "Use the client's existing provider."),
+                      ("payment-flow", "Charge at checkout and allow retry on failure."),
+                      ("payment-security", "Collect card details on the provider's hosted form.")):
+        state = client.post("/api/review", json=dict(kind="dependency", key=key, text=text,
+                                                     revision=state["revision"])).json()
+    assert topic(state, "Features") == "Complete"
+    assert topic(state, "Technical constraints") == "Partial"
+    assert any(q["id"] == "field-Technical constraints" for q in state["interview"])
+    assert not state["approval"]["eligible"]
 
 
 def test_payment_branch_and_removal(client):

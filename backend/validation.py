@@ -12,6 +12,19 @@ PAYMENTS = re.compile(r"\b(?:online payments?|pay online|payment gateway|accept 
 LOGIN = re.compile(r"\b(?:log ?in|sign ?in|registration|register|accounts?)\b", re.I)
 GUEST = re.compile(r"\bguest checkout\b|\bcheckout (?:without (?:an? )?(?:account|login|registration)|as (?:a )?guest)\b", re.I)
 MANDATORY = re.compile(r"\b(?:must|required?|mandatory|only|needs? to)\b", re.I)
+OPEN_ANSWER = re.compile(
+    r"\b(?:maybe|perhaps|possibly|probably|might|unsure|uncertain|undecided|unknown|tbd|tbc|"
+    r"not (?:yet )?(?:sure|decided|confirmed)|to be (?:decided|confirmed)|decide later|"
+    r"don['’]t know|haven['’]t decided|no idea|skip)\b|\?", re.I)
+
+
+def needs_clarification(row):
+    text = row["quote"].strip()
+    return (not re.search(r"\w", text)
+            or bool(OPEN_ANSWER.search(text))
+            or bool(re.fullmatch(r"(?:later|pending|not yet|it depends|depends|idk|n/?a)[.!]*", text, re.I))
+            or (row["field"] == "Deadline" and
+                bool(re.search(r"\b(?:asap|soon|quickly|sometime)\b", text, re.I))))
 
 
 def clauses(text):
@@ -48,6 +61,8 @@ def check_evidence(project):
             state, message = "invalid", "The quote or its position does not match the recorded source."
         elif row["status"] == "Unclear":
             state, message = "review", "Read the source in context and confirm or correct the decision."
+        elif row.get("question") and row["status"] == "Confirmed" and needs_clarification(row):
+            state, message = "review", "This answer sounds undecided. Confirm the detail or save it for later."
         elif row["source"] == "original" and row["status"] == "Confirmed" and (
             NEGATION.search(context) or UNCERTAINTY.search(context) or REFERENCE_ONLY.search(context)
         ):

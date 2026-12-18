@@ -55,6 +55,7 @@ function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Review');
   const [jump,setJump]=useState<Destination|null>(null);
+  const [showProject,setShowProject]=useState(false);
   const [exportedVersion,setExportedVersion]=useState<string|null>(null);
   const version=draft ? draft.revision+'-'+draft.approval.current : null;
   const [provider,setProvider]=useState('');
@@ -111,8 +112,8 @@ function App(){
       return false;
     }finally{setBusy(false)}
   }
-  const saveAction = (kind:string,key:string,text='',choices:string[]=[],complete=false,input_mode='text')=>
-    save('POST',{kind,key,text,choices,complete,input_mode,revision:draft?.revision,
+  const saveAction = (kind:string,key:string,text='',choices:string[]=[],input_mode='text')=>
+    save('POST',{kind,key,text,choices,input_mode,revision:draft?.revision,
       finder_version:draft?.finder.version},'/api/scope');
   const change:Change = async (...args)=>{
     await saveAction(...args);
@@ -123,8 +124,11 @@ function App(){
   function navigate(next:Step,target:Destination|null=null){
     if(step==='Design' && next!==step && document.querySelector('.visual-save[data-dirty=true]') &&
       !window.confirm('Leave without saving your design changes?'))return;
+    if(step==='Estimate' && next!==step && document.querySelector('.customer-budget form[data-dirty=true]') &&
+      !window.confirm('Leave without saving your budget?'))return;
     setActive(null);
     setEditing(false);
+    setShowProject(false);
     setJump(target);
     setStep(next);
     if(target?.step==='Review')editor(target.row,target.field);
@@ -152,6 +156,7 @@ function App(){
     }catch{setNotice('Clipboard unavailable. Select the output text and copy it manually.')}
   }
   const check=active&&draft?.evidence[active.id];
+  const estimating=step==='Estimate'&&!editing;
   const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
   const chars=Array.from(draft?.original??'');
   const handoff = draft?.approval.current && draft.approval.latest ? draft.approval.latest : draft;
@@ -161,7 +166,7 @@ function App(){
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
     </div>
     {ready && draft && <Progress draft={draft} current={step}
-      showGuide={!editing && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
+      showGuide={!editing && !estimating && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
@@ -172,7 +177,7 @@ function App(){
       setIntakeMode('voice');document.getElementById('original')?.focus();
     }}/>
     <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
-    <><a className="source-shortcut" href="#source-panel">{step==='Describe'?'Jump to your project features':'Jump to original request and project features'}</a>
+    <>{!estimating&&<a className="source-shortcut" href="#source-panel">{step==='Describe'?'Jump to your project features':'Jump to original request and project features'}</a>}
     <div className="workspace">
     <article id="workspace-panel" aria-label={step} ref={panel} tabIndex={-1}>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
     <h2>Review decision</h2>{check&&<EvidenceLink check={check}/>}
@@ -190,8 +195,9 @@ function App(){
       <blockquote>{draft.original}</blockquote>
       <p>To correct a detail, select it in Review. Your original words stay here for reference.</p>
       <button className="primary" onClick={()=>navigate('Review')}>Review project details →</button>
-    </>:step==='Estimate'?<Estimates key={draft.estimate.assumptions_version} draft={draft} busy={busy}
+    </>:step==='Estimate'?<Estimates key={draft.estimate.assumptions_version} draft={draft} busy={busy} navigate={navigate}
       toggle={option=>option.selected?change('remove',option.selected):change('add-feature',option.key)}
+      saveBudget={(amount,currency)=>save('POST',{revision:draft.revision,amount,currency},'/api/budget')}
       onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
     step==='Approve'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
@@ -215,7 +221,10 @@ function App(){
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3 id={'copy-'+k}>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button aria-describedby={'copy-'+k} disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
       draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'),k==='brief')}>Copy</button></div>
     <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}</article>
-    <aside id="source-panel" aria-labelledby="source-title" tabIndex={-1}>
+    <aside id="source-panel" aria-labelledby={estimating?'project-toggle':'source-title'} tabIndex={-1}>
+      {estimating&&<button type="button" id="project-toggle" aria-controls="project-details" aria-expanded={showProject}
+        onClick={()=>setShowProject(!showProject)}>Project details and notes</button>}
+      <div id="project-details" hidden={estimating&&!showProject}>
       <h2 id="source-title">{step==='Describe'?'Your draft':'Original request'}</h2>
       {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
@@ -223,6 +232,7 @@ function App(){
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
       <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
       <Scope draft={draft} busy={busy} change={change} edit={editor}/><Scratchpad/>
+      </div>
     </aside></div></>}
   </main></>
 }

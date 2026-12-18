@@ -4,7 +4,7 @@ import './discovery.css';
 import {fieldLabel} from './Progress';
 import {SuggestionActions} from './Finder';
 
-export type Change = (kind:string,key:string,text?:string,choices?:string[],complete?:boolean,inputMode?:'text'|'voice')=>Promise<void>;
+export type Change = (kind:string,key:string,text?:string)=>Promise<void>;
 type Props = {draft:Draft; busy:boolean; change:Change};
 
 export function Scope({draft,busy,change,edit}:{edit:(r?:Row, field?:string)=>void}&Props){

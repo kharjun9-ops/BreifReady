@@ -2,13 +2,14 @@
 from datetime import date, datetime
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-from .validation import scope_signature
+from .conversation import record
+from .validation import add_source, scope_signature
 
-MODEL = "1.0"
+MODEL = "1.1"
 DEC = Decimal
 Hours = Annotated[Decimal, Field(ge=0, le=100_000, max_digits=8, decimal_places=2)]
 Money = Annotated[Decimal, Field(ge=0, le=1_000_000_000, max_digits=12, decimal_places=2)]
@@ -78,6 +79,12 @@ class EstimateEdit(BaseModel):
     items: list[EffortInput] = Field(default_factory=list, max_length=1500)
 
 
+class BudgetEdit(BaseModel):
+    revision: int
+    currency: Currency
+    amount: Decimal = Field(gt=0, le=1_000_000_000, max_digits=12, decimal_places=2)
+
+
 def estimate_items(rows):
     by_wording = {}
     for row in sorted(rows, key=lambda item: item["field"] != "Features"):
@@ -115,9 +122,66 @@ def budget_amount(text, currency):
         return None
     unit, amount = matches[0]
     # '$' alone is ambiguous. Require an explicit currency code for dollar currencies.
-    if token.get(unit, unit.upper()) != currency or re.search(r"\b(?:lakh|crore|million|thousand|approx(?:imately)?|between|at least)\b|\d\s*[kKmM]\b", text, re.I):
+    if token.get(unit, unit.upper()) != currency or re.search(r"\b(?:lakh|crore|million|thousand|about|around|approx(?:imately)?|between|at least)\b|\d\s*[kKmM]\b", text, re.I):
+        return None
+    if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?", amount):
         return None
     return DEC(amount.replace(",", ""))
+
+
+BUDGET_TERMS = {"Fixed cap", "Flexible range"}
+ESTIMATE_FIRST = "Request a cost estimate first"
+
+
+def budget_plan(project, currency, cost):
+    """Only suggest a whole-project amount when every confirmed item has a price."""
+    rows = [r for r in project["rows"] if r["field"] == "Budget" and r["status"] in ("Confirmed", "Unclear")]
+    terms = [r["quote"] for r in rows if r["status"] == "Confirmed" and r["quote"] in BUDGET_TERMS]
+    amounts = [r for r in rows if r["status"] != "Confirmed" or r["quote"] not in BUDGET_TERMS | {ESTIMATE_FIRST}]
+    current, unit = None, currency
+    if len(amounts) == 1 and amounts[0]["status"] == "Confirmed":
+        for code in get_args(Currency):
+            value = budget_amount(amounts[0]["quote"], code)
+            if value is not None and 0 < value <= 1_000_000_000:
+                current, unit = value, code
+                break
+    # A different currency, conflicting amounts or a range require an explicit choice.
+    previous = [r["quote"] for r in amounts] if current is None else []
+    suggested = None
+    fit = None
+    if cost and unit == currency and not previous:
+        if 0 < cost["high"] <= 1_000_000_000:
+            suggested = int(cost["high"])
+        if current is not None:
+            fit = "below" if current < cost["low"] else "covers" if current >= cost["high"] else "within"
+    return dict(amount=str(current) if current is not None else None, currency=unit,
+                suggested=suggested, fit=fit, previous=previous, terms=terms)
+
+
+def save_budget(project, state, edit):
+    plan = state["estimate"]["preview"]["budget"]
+    if edit.currency != plan["currency"]:
+        raise ValueError("Check the budget currency before saving.")
+    unchanged = plan["amount"] is not None and edit.amount == DEC(plan["amount"])
+    if unchanged and "Budget" in project["reviewed"]:
+        return None
+    # Retire previous amounts from live scope only. Keep evidence, history and budget terms.
+    old = {r["id"] for r in state["rows"] if r["field"] == "Budget" and r["status"] != "Excluded"
+           and not (r["status"] == "Confirmed" and r["quote"] in BUDGET_TERMS)
+           and (not unchanged or r["quote"] == ESTIMATE_FIRST)}
+    project["rows"] = [r for r in project["rows"] if r["id"] not in old]
+    for key in ["field-Budget", *("clarify-" + rid for rid in old)]:
+        project.get("deferred", {}).pop(key, None)
+        if project.get("revisit") == key:
+            project.pop("revisit")
+    amount = f"{edit.amount:,.2f}".removesuffix(".00")
+    text = ("₹" if edit.currency == "INR" else edit.currency + " ") + amount
+    if "Budget" not in project["reviewed"]:
+        project["reviewed"].append("Budget")
+    if unchanged:
+        # Keep the original wording and its source, including any conditions on the amount.
+        return add_source(project, "Budget confirmation", text)
+    return record(project, None, "Budget", text, None, None, "Customer budget")["source"]
 
 
 def requested_date(text):
@@ -147,7 +211,7 @@ def rounded(bounds, step):
             "high": float(bounds[1].quantize(step, rounding=ROUND_CEILING))}
 
 
-def item_estimate(row, saved):
+def item_estimate(row, saved, choices=()):
     settings = saved if saved.get("basis") == scope_signature(row) else {}
     complexity = settings.get("complexity", "standard")
     override = HoursRange.model_validate(settings["hours"]) if settings.get("hours") is not None else None
@@ -158,11 +222,12 @@ def item_estimate(row, saved):
     if override:
         source = "Custom range"
         bounds = (override.low, override.high)
-    elif len(matches) == 1:
-        label, low, high = matches[0]
+    elif len(matches) == 1 or (len(matches) > 1 and len(matches) == len(choices)):
+        # A recorded multi-select consists of distinct features. Free text may
+        # describe overlapping work, so still require a combined range for it.
         scale = MULTIPLIERS[complexity]
-        source = label + " baseline"
-        bounds = (low * scale, high * scale)
+        source = " + ".join(label for label, _, _ in matches) + " baseline"
+        bounds = (sum(low for _, low, _ in matches) * scale, sum(high for _, _, high in matches) * scale)
     elif len(matches) > 1:
         source = "Multiple capabilities. Set one combined range or split the requirement."
     else:
@@ -225,7 +290,9 @@ def client_view(project, config, breakdown, known, effort):
             option.update(contribution(item_estimate(candidate, {})[1]))
     selected = [known[o["selected"]] for o in options if o["selected"] in known]
     extras = contribution([sum(pair[i] for pair in selected) for i in range(2)]) if selected else None
-    return dict(sample=sample, options=options, items=items, extras=extras, **price(effort, total=True))
+    total = price(effort, total=True)
+    budget = budget_plan(project, config.currency, total["cost"] if len(known) == len(breakdown) else None)
+    return dict(sample=sample, options=options, items=items, extras=extras, budget=budget, **total)
 
 
 def calculate(project, findings, blockers):
@@ -233,8 +300,11 @@ def calculate(project, findings, blockers):
     config = Assumptions.model_validate(stored.get("assumptions", {}))
     rows = estimate_items(project["rows"])
     unknown, breakdown, known = [], [], {}
+    answers = {s["id"]: s["turn"] for s in project.get("sources", []) if s.get("turn")}
     for row in rows:
-        item, bounds = item_estimate(row, stored.get("items", {}).get(row["id"], {}))
+        answer = answers.get(row.get("source"), {})
+        choices = answer.get("choices", []) if row["field"] == "Features" and not answer.get("details") else []
+        item, bounds = item_estimate(row, stored.get("items", {}).get(row["id"], {}), choices)
         breakdown.append(item)
         if bounds is None:
             unknown.append(row["id"])
@@ -267,7 +337,9 @@ def calculate(project, findings, blockers):
     client = {field.lower(): [r["quote"] for r in project["rows"] if r["field"]==field and r["status"]=="Confirmed"]
               for field in ("Budget", "Deadline")}
     complete_scope = not unknown and not blockers
-    budget = budget_amount(client["budget"][0], config.currency) if len(client["budget"]) == 1 else None
+    preview = client_view(project, config, breakdown, known, effort)
+    plan = preview["budget"]
+    budget = DEC(plan["amount"]) if plan["amount"] and plan["currency"] == config.currency else None
     deadline = requested_date(client["deadline"][0]) if len(client["deadline"]) == 1 else None
     comparison = {}
     if budget is not None and cost and complete_scope:
@@ -278,7 +350,7 @@ def calculate(project, findings, blockers):
         comparison["deadline"] = ("Estimated finish falls after the requested deadline" if duration[0] * 7 > days else
                                   "Estimated range fits the requested deadline" if duration[1] * 7 <= days else "The upper duration may miss the requested deadline")
     excluded = list(dict.fromkeys(r["quote"] for r in project["rows"] if r["status"] == "Excluded"))
-    return dict(preview=client_view(project, config, breakdown, known, effort),
+    return dict(preview=preview,
                 model=MODEL, revision=project.get("revision", 0), assumptions_version=stored.get("version", 0),
                 assumptions=config.model_dump(mode="json"), items=breakdown, warnings=warnings,
                 effort=rounded(effort, DEC("0.1")), cost=rounded(cost, DEC("1")), duration=rounded(duration, DEC("0.1")),

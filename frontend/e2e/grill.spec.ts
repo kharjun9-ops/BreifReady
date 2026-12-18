@@ -3,6 +3,62 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.use({bypassCSP:true});
 
+test('clear replies earn full credit on reload and pending checks stay open',async({page})=>{
+  await page.goto('/workspace');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const score=page.getByRole('button',{name:/Project completeness/});
+  await page.getByLabel('Project request').fill('Create a website.');
+  await page.getByRole('button',{name:/^Analyse request/}).click();
+  await button('Clarify').click();
+  await expect(page.getByLabel('I’ve added all the details for this topic')).toHaveCount(0);
+  const answer=async (label:string)=>{
+    await page.getByLabel(label,{exact:true}).check();
+    await button('Confirm answer').click();
+  };
+  await answer('Contact form');
+  await expect(page.locator('.answer')).toHaveAttribute('data-question','field-Deliverables');
+  await button('Nothing else to add').click();
+  await expect(page.locator('.answer')).toHaveAttribute('data-question','field-Objective');
+  await button('Nothing else to add').click();
+  await answer('Returning customers');
+  await expect(page.locator('.answer')).toHaveAttribute('data-question','field-Budget');
+  await page.locator('#interview-answer').fill('₹35,000');
+  await button('Confirm answer').click();
+  await answer('Within two weeks');
+  await answer('Agreed checklist review');
+  await answer('Client supplies content');
+  await answer('Use existing CMS');
+  await expect(button('Clarify')).toHaveAccessibleDescription('Complete');
+  await page.reload();
+  await score.click();
+  const topic=(name:string)=>page.locator('#score-details .line').filter({hasText:name});
+  for(const name of ['Audience','Deadline','Content ownership','Technical constraints']){
+    await expect(topic(name)).toContainText('Complete');
+  }
+  await expect(topic('How we’ll know it’s complete')).toContainText('Partial');
+  await score.click();
+  await button('Design').click();
+  await page.getByLabel('Minimalist',{exact:true}).check();
+  await page.getByLabel('Palette',{exact:true}).selectOption('linen');
+  await button('Confirm design details').click();
+  await expect(score).toContainText('95%');
+  await button('Approve').click();
+  await page.getByLabel('Expected result',{exact:true}).fill('The customer receives a receipt after sending the form.');
+  await button('Confirm expected result').click();
+  await expect(score).toContainText('100%');
+  await expect(button('Approve')).not.toHaveAccessibleDescription('Complete');
+  await page.reload();
+  await expect(score).toContainText('100%');
+  await button('Clarify').click();
+  await page.getByRole('button',{name:'Edit answer'}).last().click();
+  await button('Decide later').click();
+  await expect(button('Revisit')).toBeVisible();
+  await expect(score).toContainText('95%');
+  await button('Revisit').click();
+  await answer('Use existing hosting');
+  await expect(score).toContainText('100%');
+});
+
 test('a payment answer can be changed after reload without keeping an obsolete follow-up',async({page},info)=>{
   await page.setViewportSize({width:1440,height:970});
   await page.goto('/workspace');
@@ -94,6 +150,7 @@ test('answer, defer, prioritise and resume the live scope',async({page})=>{
   const priority=page.getByRole('combobox',{name:/Priority for Features: Password recovery/});
   await priority.selectOption('Could have');
   await expect(priority).toHaveValue('Could have');
+  await page.getByRole('button',{name:'Project details and notes'}).click();
   await page.getByText('Scratchpad',{exact:true}).click();
   await page.getByLabel('Private draft notes').fill('Ask the team privately');
   await expect(page.locator('.notes [role=status]')).toHaveText('Saved separately from scope');

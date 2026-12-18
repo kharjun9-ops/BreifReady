@@ -10,14 +10,14 @@ export type Question = {
 };
 export type Turn = {
   id:string; question:Question; kind:'answer'|'defer'|'finish-field'; answer:string;
-  choices:string[]; details:string; complete:boolean; voice:boolean; edited:boolean;
+  choices:string[]; details:string; voice:boolean; edited:boolean;
   status:'current'|'replaced'|'past'|'deferred';
 };
 type Props = {
   draft:Draft; busy:boolean; requested?:{question:string;revision:number};
-  save:(kind:string,key:string,text?:string,choices?:string[],complete?:boolean,mode?:'text'|'voice')=>Promise<boolean>;
+  save:(kind:string,key:string,text?:string,choices?:string[],mode?:'text'|'voice')=>Promise<boolean>;
 };
-type Input = {id:string; choices:string[]; details:string; complete:boolean; voice:boolean};
+type Input = {id:string; choices:string[]; details:string; voice:boolean};
 
 function History({turns,disabled,edit}:{turns:Turn[];disabled:boolean;edit:(turn:Turn)=>void}){
   const [all,setAll]=useState(false);
@@ -64,7 +64,7 @@ export function Grill({draft,busy,save,requested}:Props){
   const prior=editing&&draft.conversation.find(t=>t.id===editing.id&&t.status==='current');
   const q=prior?.question??selected??pending[0];
   const input=prior&&editing?editing:writing&&writing.id===q?.id?writing:
-    {id:q?.id,choices:[],details:'',complete:false,voice:false};
+    {id:q?.id,choices:[],details:'',voice:false};
   const title=useRef<HTMLHeadingElement>(null);
   const anchor=useRef<HTMLButtonElement|null>(null);
   const first=useRef(true);
@@ -105,7 +105,7 @@ export function Grill({draft,busy,save,requested}:Props){
   function edit(turn:Turn){
     origin.current=document.activeElement instanceof HTMLButtonElement?document.activeElement:null;
     setFeedback('');
-    setEditing({id:turn.id,choices:turn.choices,details:turn.details,complete:turn.complete,voice:false});
+    setEditing({id:turn.id,choices:turn.choices,details:turn.details,voice:false});
   }
   function cancel(){
     anchor.current=origin.current;
@@ -114,8 +114,8 @@ export function Grill({draft,busy,save,requested}:Props){
   async function submit(kind:'answer'|'finish-field'|'defer',reason=''){
     if(busy)return;
     const saved=prior?await save('edit-answer',prior.id,reason||input.details,reason?[]:input.choices,
-      input.complete,input.voice?'voice':'text'):
-      kind==='answer'?await save('answer',q.id,input.details,input.choices,input.complete,input.voice?'voice':'text'):
+      input.voice?'voice':'text'):
+      kind==='answer'?await save('answer',q.id,input.details,input.choices,input.voice?'voice':'text'):
         await save(kind,q.id,reason);
     if(!saved)return;
     if(prior)setEditing(null);
@@ -130,7 +130,7 @@ export function Grill({draft,busy,save,requested}:Props){
     {!!size&&<History turns={draft.conversation} disabled={busy||!!prior} edit={edit}/>}
     <div role="status" className="grill-feedback">{feedback}</div>
     {q?<form className="answer" key={prior?.id??q.id+'-'+size} data-question={q.id}
-      data-editing={!!prior} data-unsaved={!!prior||!!input.details||!!input.choices.length||input.complete}
+      data-editing={!!prior} data-unsaved={!!prior||!!input.details||!!input.choices.length}
       onSubmit={e=>{e.preventDefault();void submit('answer')}}>
       <div className="grill-question">
         <small>{prior?'Editing your answer':'Grill Me'} · {q.topic??fieldLabel(q.field)}</small>
@@ -158,8 +158,6 @@ export function Grill({draft,busy,save,requested}:Props){
             document.getElementById('interview-answer')?.focus();
           }}/>
         </div>
-        {q.id.startsWith('field-')&&<label className="grill-complete"><input type="checkbox" checked={input.complete}
-          onChange={e=>update({complete:e.target.checked})}/>I’ve added all the details for this topic</label>}
         <div className="grill-submit">
           <button className="primary" disabled={!input.choices.length&&!input.details.trim()}>
             {prior?'Save changes':'Confirm answer'}</button>

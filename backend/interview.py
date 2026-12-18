@@ -1,6 +1,6 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
 import re
-from .estimates import feature_options
+from .estimates import BUDGET_TERMS, ESTIMATE_FIRST, budget_plan, feature_options
 from .conversation import record, reply
 from .followups import BOOKING, SIGN_IN, pending_followups
 from .validation import PAYMENTS, confirmed_payments, payment_rows
@@ -11,6 +11,28 @@ ROOTS = {"Features", "Deliverables", "Objective"}
 
 def active_rows(project):
     return [row for row in project["rows"] if row["status"] in ("Confirmed", "Unclear")]
+
+
+def answered_topics(project, rows):
+    """Derive answers from current evidence, including drafts saved before turn history."""
+    deferred = set(project.get("deferred", {}))
+    deferred.add(project.get("revisit"))
+    answered = set()
+    for row in rows:
+        field = row["field"]
+        key = "field-" + field
+        # A branch answer (e.g. the sign-in method) doesn't answer the whole topic.
+        if (field == "Design" or row["status"] != "Confirmed" or row["source"] == "original"
+                or row.get("question") not in (key, "clarify-" + row["id"])
+                or key in deferred or row["question"] in deferred):
+            continue
+        if field == "Budget":
+            # A pricing preference alone leaves the amount for Estimate.
+            if (row["quote"] in BUDGET_TERMS or ESTIMATE_FIRST in row["quote"]
+                    or not budget_plan(project, None, None)["amount"]):
+                continue
+        answered.add(field)
+    return answered
 
 
 def question(key, field, prompt, mode="text", options=(), target=None, parent=None):

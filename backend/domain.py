@@ -3,7 +3,7 @@ from .directions import directions
 import re
 from .finder import find_missing
 from .conversation import history
-from .interview import active_rows, questions
+from .interview import active_rows, answered_topics, questions
 from .validation import check_evidence, clauses, criteria, effective_rows, validate
 from .visuals import reference_summary, superseded, visual_view
 from .estimates import calculate, estimate_lines
@@ -78,6 +78,7 @@ def report(project):
     review = validate(project, evidence)
     checks = criteria(project)
     confirmed_criteria = [c for c in checks if c["state"] == "Reviewed"]
+    answered = answered_topics(project, rows)
     fields = []
     for name, weight, question, _ in FIELDS:
         reason = project.get("not_applicable", {}).get(name)
@@ -85,7 +86,7 @@ def report(project):
             fields.append(dict(name=name, weight=weight, value=0, status="Not applicable", question="", reason=reason))
             continue
         matches = [r for r in rows if r["field"] == name]
-        complete = name in project["reviewed"] and any(r["status"] == "Confirmed" for r in matches)
+        complete = (name in project["reviewed"] or name in answered) and bool(matches)
         value = 1 if complete and all(r["status"] == "Confirmed" for r in matches) else .5 if matches else 0
         if name == "Acceptance criteria" and confirmed_criteria and not matches:
             value = 1 if len(confirmed_criteria) == len(checks) else .5
@@ -93,6 +94,17 @@ def report(project):
                            status="Complete" if value == 1 else "Partial" if value else "Missing"))
     applicable = [f for f in fields if f["status"] != "Not applicable"]
     gaps = sorted((f for f in applicable if f["value"] < 1), key=lambda f: -f["weight"])
+    # Ask only for unanswered decisions. Related questions can still hold a
+    # topic at half credit without putting its answered prompt back in the queue.
+    interview = questions(project, gaps)
+    pending = {q["field"] for q in interview}
+    unresolved = {rid for issue in review if not issue["resolved"] for rid in issue["rows"]}
+    pending.update(row["field"] for row in rows if row["id"] in unresolved)
+    if len(confirmed_criteria) != len(checks):
+        pending.add("Acceptance criteria")
+    for field in applicable:
+        if field["name"] in pending and field["value"] == 1:
+            field.update(value=.5, status="Partial")
     brief = []
     checklist = []
     pending_fields = []
@@ -111,7 +123,6 @@ def report(project):
     blockers = [f["name"] for f in gaps if f["name"] in ("Objective","Features","Deliverables")]
     total = sum(f["weight"] for f in applicable)
     score = round(100 * sum(f["weight"]*f["value"] for f in applicable)/total, 1) if total else None
-    interview = questions(project, gaps)
     ordered = sorted(interview, key=lambda q: bool(q["deferred"]))
     blockers.extend(dict.fromkeys(i["title"] for i in review if i["critical"] and not i["resolved"]))
     if not checklist:

@@ -90,6 +90,8 @@ The browser walkthrough saves `judge-approved.pdf` in its Playwright results dir
 
 **Conversational Grill Me verification on 19 December 2026.** The production build, 63 backend tests and 22 Edge browser tests passed. Checks covered editing saved turns, reopening dependent questions, preserving unrelated replies, deferring uncertain answers, approval invalidation, keyboard focus, the mobile thread and the approved PDF walkthrough. Speech tests use a simulated browser speech service. The Starlette test client still reports its HTTPX deprecation warning.
 
+**Automatic topic completion on 19 December 2026.** The production build, 74 backend tests and 26 Edge browser tests passed. A saved interview fixture regained full credit for five clear topics without changing the stored evidence or signed-off snapshot. The browser test confirmed the score persisted after reload, fell when an answer was deferred and returned to 100% after the user answered it. Final approval still requires an explicit decision.
+
 ## Disclosures and remaining work
 
 - **Dependencies and assets.** FastAPI, Pydantic, Uvicorn, SQLite, Pillow, and ReportLab are on the backend. React, TypeScript, and Vite are on the frontend. Pytest, HTTPX, pypdf, Playwright, and axe are verification dependencies. The Python requirements pin direct packages and the npm lockfile records the full frontend resolution. The PDF embeds DejaVu Sans under its bundled licence. Reference thumbnails were created for Team TechChase with Codex assistance. The UI draws on [TasteSkill](https://github.com/Leonxlnx/taste-skill). [DejaVu font information](https://dejavu-fonts.github.io/)

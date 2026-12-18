@@ -19,7 +19,7 @@ from .interview import apply_action
 from .followups import reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
 from . import visuals
-from .estimates import EstimateEdit, save_assumptions
+from .estimates import BudgetEdit, EstimateEdit, save_assumptions, save_budget
 from .guards import WorkspaceGuard, public_origin, uses_https
 
 app = FastAPI(title="BriefReady")
@@ -319,6 +319,18 @@ def review_scope(body: ReviewAction, request: Request):
             source = add_source(project, "Reviewed acceptance criterion", text)
             project.setdefault("criteria_decisions", {})[body.key] = dict(basis=scope_signature(row), source=source)
         return save_scope(db, owner, project, state, source)
+
+
+@app.post("/api/budget")
+def change_budget(body: BudgetEdit, request: Request):
+    with connection() as db:
+        owner, project = at_revision(db, request, body.revision)
+        before = report(project)
+        try:
+            source = save_budget(project, before, body)
+        except ValueError as error:
+            raise HTTPException(422, str(error))
+        return save_scope(db, owner, project, before, source) if source else before
 
 
 @app.post("/api/estimate")
