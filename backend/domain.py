@@ -1,7 +1,8 @@
 """Local English extraction. Persist literal evidence, leave interpretations to review."""
 from .directions import directions
 import re
-from .interview import active_rows, questions, suggestions
+from .finder import find_missing
+from .interview import active_rows, questions
 from .validation import check_evidence, clauses, criteria, effective_rows, validate
 from .visuals import reference_summary, superseded, visual_view
 from .estimates import calculate, estimate_lines
@@ -139,11 +140,12 @@ def report(project):
     current = bool(last and last["revision"] == project["revision"] and not blockers)
     estimate = calculate(project, review, blockers)
     brief.append("\n".join(estimate_lines(estimate)))
+    finder, suggestions = find_missing(project)
     return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
                 directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
-                interview=interview, suggestions=suggestions(project),
+                interview=interview, finder=finder, suggestions=suggestions,
                 blockers=blockers, brief="\n\n".join(brief),
                 checklist="\n".join("☐ "+s for s in dict.fromkeys(checklist)) or ABSENT,
                 questions="\n".join(f"{i}. {prompt}" for i,(_,prompt) in enumerate(prompts[:5],1)))

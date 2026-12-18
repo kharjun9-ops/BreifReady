@@ -429,3 +429,7 @@ The team confirmed the Round 3 build window is open. Design and the design inter
 
 ### Round 3 update — editable homepage mockups
 Replaced presentation cards with HTML/CSS visual references. The local library now includes 60 additional AI-generated photos. The approved clothing example uses five separate fashion directions, with names and photography for each. Ten coordinated palettes use foreground and accent contrast above 4.5:1 on their default solid backgrounds. The browser displays a low-contrast warning for custom colours. No external image requests are made. Unknown sectors still rely on studio artwork or a client upload. The handoff contains page settings and reference photos, not a functioning storefront. Test with “Build a modern five-page clothing website”, select Dark Elegance, change the button colour, apply it across pages and compare the saved export.
+
+### Round 3 update — Forgotten Requirements Finder
+
+Implemented the second improvement from the Round 2 submission in Review and the Suggested sidebar. The Finder checks for missing items using local online store, booking, portfolio and business website templates. Users can override automatic English keyword matching. Explicit decisions store the question and wording as evidence. Deferred items and the template choice persist separately from the scope revision. Only accepted suggestions become confirmed work. Codex assisted development and testing, with TasteSkill 2.6 guidance for the interface. No new runtime dependencies or external processing were added.

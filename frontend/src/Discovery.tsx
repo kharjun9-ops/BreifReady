@@ -3,9 +3,9 @@ import type {Draft, Row} from './main';
 import './discovery.css';
 import {fieldLabel} from './Progress';
 import {SpeakQuestion,VoiceInput} from './Voice';
+import {SuggestionActions} from './Finder';
 
 export type Question = {id:string; field:string; prompt:string; mode:string; options:string[]; target:string|null; deferred:string|null};
-export type Suggestion = {id:string; field:string; text:string};
 export type Change = (kind:string,key:string,text?:string,choices?:string[],complete?:boolean,inputMode?:'text'|'voice')=>Promise<void>;
 type Props = {draft:Draft; busy:boolean; change:Change};
 
@@ -56,8 +56,10 @@ export function Scope({draft,busy,change,edit}:{edit:(r?:Row, field?:string)=>vo
       const count=status==='Suggested'?draft.suggestions.length:status==='Missing'?missing.length:rows.length;
       return <details key={status}><summary>{status}<span>{count}</span></summary>
         {status==='Missing'?missing.map(f=><button className="item" key={f.name} onClick={()=>edit(undefined,f.name)}>{fieldLabel(f.name)} →</button>):
-        status==='Suggested'?draft.suggestions.map(s=><div className="scope-item" key={s.id}><p>{s.text}</p><div className="actions">
-        <button disabled={busy} onClick={()=>void change('accept',s.id)}>Accept suggestion</button><button disabled={busy} onClick={()=>void change('reject',s.id)}>Reject</button></div></div>):
+        status==='Suggested'?draft.suggestions.map(s=><div className="scope-item" key={s.id}>
+          <small>{s.topic}{s.deferred?' · Deferred':''}</small><p><strong>{s.text}</strong><br/>{s.question}</p>
+          <SuggestionActions compact suggestion={s} busy={busy} decide={kind=>void change(kind,s.id)}/>
+        </div>):
         rows.map(r=><div className="scope-item" key={r.id}><small>{fieldLabel(r.field)}</small><p>{r.quote}</p>
         {r.visual?<button disabled={busy} onClick={()=>edit(r)}>Edit design details</button>:
         <div className="actions"><button disabled={busy} onClick={()=>edit(r)}>Edit</button><button disabled={busy} onClick={()=>{if(window.confirm('Remove this item from the project scope?'))void change('remove',r.id)}}>Remove</button></div>}</div>)}

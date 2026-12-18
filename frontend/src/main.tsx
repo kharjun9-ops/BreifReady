@@ -2,7 +2,9 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {Grill, Scope, Scratchpad} from './Discovery';
-import type {Change,Question,Suggestion} from './Discovery';
+import type {Change,Question} from './Discovery';
+import {Finder} from './Finder';
+import type {FinderState,Suggestion} from './Finder';
 import {EvidenceLink, Review} from './Review';
 import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './Review';
 import {Visuals} from './Visuals';
@@ -17,7 +19,7 @@ import {PixelRift} from './LandingEffects';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
-export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
+export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
   conflict_resolutions:{title:string;source:string;revision:number}[]; sources:{id:string;text:string}[];
@@ -92,8 +94,11 @@ function App(){
       return false;
     }finally{setBusy(false)}
   }
-  const change:Change = async (kind,key,text='',choices=[],complete=false,input_mode='text')=>{
-    await save('POST',{kind,key,text,choices,complete,input_mode,revision:draft?.revision},'/api/scope');
+  const saveAction = (kind:string,key:string,text='',choices:string[]=[],complete=false,input_mode='text')=>
+    save('POST',{kind,key,text,choices,complete,input_mode,revision:draft?.revision,
+      finder_version:draft?.finder.version},'/api/scope');
+  const change:Change = async (...args)=>{
+    await saveAction(...args);
   };
   const review:ReviewAction = async (kind,key='',text='',reviewed=false)=>{
     await save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
@@ -170,7 +175,8 @@ function App(){
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
     step==='Clarify'?<Grill draft={draft} busy={busy} change={change} visuals={openVisuals}/>:step==='Review'?<>
     <div className="row"><h2>What we understood</h2><button onClick={()=>editor()}>Add decision</button></div>
-    <p>Select a detail to check the original wording or correct it. Choose <b>Clarify</b> to answer questions about anything unclear or missing.</p>
+    <p>Check the details below. You can correct any item before moving on to <b>Clarify</b>.</p>
+    <Finder draft={draft} busy={busy} save={saveAction}/>
     {['Confirmed','Unclear','Missing'].map(status=><section key={status}><h3>{status}</h3>{status==='Missing'?draft.fields.filter(f=>f.status==='Missing').map(f=><button className="item" key={f.name} onClick={()=>editor(undefined,f.name)}>{fieldLabel(f.name)}<small> Add decision →</small></button>):
     draft.rows.filter(r=>r.status===status).map(r=><button className="item" key={r.id} onClick={()=>editor(r)}><b>{fieldLabel(r.field)}</b><span>{r.quote}</span><small>{draft.evidence[r.id]?.source} · Review →</small></button>)}
     {(status==='Missing'?!draft.fields.some(f=>f.status==='Missing'):!draft.rows.some(r=>r.status===status))&&<small>No items</small>}</section>)}

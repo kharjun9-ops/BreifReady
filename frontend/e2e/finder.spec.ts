@@ -1,0 +1,60 @@
+import {expect,test} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test.use({bypassCSP:true});
+
+test('a client can review store suggestions and return to deferred decisions',async({page},info)=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('I need an online store for my clothing business.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  const finder=page.getByRole('region',{name:'Forgotten Requirements Finder'});
+  const action=(name:string)=>finder.getByRole('button',{name,exact:true});
+  await expect(finder).toContainText('Returns policy page');
+  await page.screenshot({path:info.outputPath('finder-desktop.png')});
+  await action('Next suggestion').click();
+  await expect(finder).toContainText('Shipping rules');
+  await action('Defer').focus();
+  await page.keyboard.press('Enter');
+  await expect(finder.getByRole('heading',{name:/Does your team/})).toBeFocused();
+  await action('Reject').click();
+  await expect(finder).toContainText('excluded from scope');
+  await action('Previous suggestion').click();
+  await action('Accept').click();
+  await expect(finder).toContainText('Returns policy page · added to your brief');
+  await page.reload();
+  await expect(finder).toContainText('Stock tracking');
+  await page.setViewportSize({width:320,height:780});
+  await finder.getByText('Deferred suggestions (1)').click();
+  await expect(action('Revisit')).toBeVisible();
+  await finder.screenshot({path:info.outputPath('finder-mobile.png')});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const scan=await new AxeBuilder({page}).include('.finder').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+  await action('Revisit').click();
+  await expect(finder.getByRole('heading',{name:/Should checkout/})).toBeFocused();
+  await action('Accept').click();
+  await expect(finder).toContainText('added to your brief');
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  const checklist=page.locator('pre').nth(1);
+  await expect(checklist).toContainText('Returns policy page');
+  await expect(checklist).toContainText('Shipping rules');
+  await expect(checklist).not.toContainText('Admin panel');
+  await expect(checklist).not.toContainText('Stock tracking');
+});
+
+test('a project type can be chosen and corrected without adding features',async({page})=>{
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Build a website.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  const finder=page.getByRole('region',{name:'Forgotten Requirements Finder'});
+  const type=finder.getByRole('combobox',{name:'Project type'});
+  await type.selectOption('booking');
+  await expect(finder).toContainText('Availability calendar');
+  await type.selectOption('portfolio');
+  await expect(finder).toContainText('Project gallery');
+  await page.reload();
+  await expect(type).toHaveValue('portfolio');
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  await expect(page.locator('pre').nth(1)).toHaveText('☐ website');
+});

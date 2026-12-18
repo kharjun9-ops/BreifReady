@@ -6,7 +6,6 @@ from .estimates import feature_options
 from .validation import confirmed_payments, payment_methods_known, payment_rows
 
 PRIORITIES = ("Must have", "Should have", "Could have", "Won't have")
-NEGATIVE = re.compile(r"\b(?:no|not|without|exclude|never|avoid)\b", re.I)
 ROOTS = {"Features", "Deliverables", "Objective"}
 
 
@@ -79,19 +78,12 @@ def questions(project, gaps):
             q["prompt"] = "How should we treat the stated budget?"
         elif field == "Deliverables" and re.search(r"pages?|website", known, re.I):
             options = ["Home page", "About page", "Services page", "Gallery page", "Contact page"]
+        excluded = {r["quote"].casefold() for r in project["rows"]
+                    if r["field"] == field and r["status"] == "Excluded"}
         q.update(mode="multi" if field in ("Features", "Deliverables", "Audience") else "single",
-                 options=[v for v in options if v.lower() not in known.lower()])
+                 options=[v for v in options if v.lower() not in known.lower() and v.casefold() not in excluded])
     skipped = project.get("deferred", {})
     return [dict(q, deferred=skipped.get(q["id"])) for q in queue]
-
-
-def suggestions(project):
-    rows = active_rows(project)
-    if any(r["field"] == "Features" and r["status"] == "Confirmed" and
-           re.search(r"\b(?:login|log in)\b", r["quote"], re.I) and not NEGATIVE.search(r["quote"]) for r in rows):
-        if not any(re.search(r"password (?:reset|recovery)", r["quote"], re.I) for r in project["rows"]):
-            return [dict(id="password-recovery", field="Features", text="Password recovery for customer accounts")]
-    return []
 
 
 def apply_action(project, action, state):
@@ -149,11 +141,31 @@ def apply_action(project, action, state):
         added["extra"] = key
         if "Features" in project["reviewed"]:
             project["reviewed"].remove("Features")
-    elif kind in ("accept","reject"):
+    elif kind == "finder-type":
+        if key != "auto" and key not in state["finder"]["types"]:
+            raise ValueError("Choose a project type from the list.")
+        project["finder_type"] = key
+    elif kind in ("accept", "reject", "defer-suggestion", "revisit-suggestion"):
         suggestion = next((s for s in state["suggestions"] if s["id"] == key), None)
         if not suggestion:
             raise ValueError("This suggestion is no longer available.")
-        new = record(project,None,suggestion["field"],suggestion["text"],None,None,"suggestion approval" if kind=="accept" else "suggestion rejection")
+        later = project.setdefault("deferred_suggestions", [])
+        if kind == "defer-suggestion":
+            if key in later:
+                raise ValueError("This suggestion is already saved for later.")
+            later.append(key)
+            return
+        if key in later:
+            later.remove(key)
+        elif kind == "revisit-suggestion":
+            raise ValueError("This suggestion is already open.")
+        if kind == "revisit-suggestion":
+            return
+        # Use server-owned wording, never a client-supplied quote or field.
+        label = "Accepted suggestion" if kind == "accept" else "Rejected suggestion"
+        new = record(project, None, suggestion["field"], suggestion["text"], None, None,
+                     label, suggestion["question"])
+        new["suggestion"] = key
         if kind == "reject":
             new.update(status="Excluded", priority="Won't have")
     elif kind in ("priority","remove"):

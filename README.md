@@ -13,9 +13,19 @@ From the repository root, use a project Python virtual environment. Install the 
 
 Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfamiliar requirements or group clauses too broadly. Review source wording and correct decisions before handing off a draft. Field completion requires explicit review. Changes to confirmed decisions update both the brief and checklist. The browser session cookie grants access to one draft for 30 days. SQLite stores drafts under `.local/`; override the path with `BRIEFREADY_DB`. Delete a draft from the source panel. Clearing the cookie prevents resuming it. Expired drafts are purged when a new one is created.
 
+## Forgotten Requirements Finder
+
+Open **Review** after analysing a request. The Finder compares the original wording and current decisions with local templates for online stores, bookings, portfolios and business websites. Auto can recognise multiple types. Use the project type menu to correct a match or choose a template for an unfamiliar request. This choice only filters the suggestions. The Finder also checks for missing password recovery when login is confirmed.
+
+- **Accept** adds the displayed feature or deliverable to the brief and checklist. Review its wording in Confirmed. New features require acceptance criteria, and unpriced work needs an effort range in Estimate.
+- **Reject** records an explicit exclusion. You can edit that decision in **Your project features → Excluded**.
+- **Defer** saves the question under **Deferred suggestions** for the relevant project type. Revisit it later, even after reloading the draft.
+
+Only accepting or rejecting changes the scope revision. Matching uses English keywords and can miss synonyms. The template checks are optional and never certify completeness. The Finder runs without an external service.
+
 ## Verification and disclosures
 
-Open **Clarify** (Grill Me) after analysing a request. The local question selector uses unresolved fields, individual unclear records, and payment dependencies. Answers become source records. A deferred question remains available for later review and copying. The **Your project features** panel supports adding, editing, removing, and explicitly accepting or rejecting suggested items. The scratchpad saves independently and stays out of the interview, score, and handoff.
+Open **Clarify** (Grill Me) after analysing a request. The local question selector uses unresolved fields, individual unclear records, and payment dependencies. Answers become source records. A deferred question remains available for later review and copying. The **Your project features** panel supports adding, editing, removing, and accepting, rejecting or deferring suggestions. The scratchpad saves independently and stays out of the interview, score, and handoff.
 
 Open **Approve** to inspect evidence, resolve scope conflicts, agree on payment dependencies, and confirm observable acceptance criteria for each feature. Evidence uses zero-based Unicode code point offsets with an exclusive end. The server checks the exact quote against its stored source and flags common contextual cues in the original request. The rules cover common wording and still need human review for unfamiliar phrasing or project types.
 

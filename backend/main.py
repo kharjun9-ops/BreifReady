@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from .domain import FIELDS, extract, report
+from .finder import PREFERENCES as FINDER_PREFERENCES
 from . import provider
 from .interview import apply_action, reconcile
 from .validation import add_source, check_evidence, effective_rows, scope_signature
@@ -210,7 +211,7 @@ def edit(body: Edit, request: Request):
             if old and old.get("priority") and old["priority"] != "Won't have":
                 project["rows"][-1]["priority"] = old["priority"]
             if old and old["field"] == body.field:
-                for key in ("question","parent"):
+                for key in ("question", "parent", "suggestion"):
                     if key in old:
                         project["rows"][-1][key] = old[key]
         project["reviewed"] = [f for f in project["reviewed"] if f not in (body.field, old and old["field"])]
@@ -236,6 +237,7 @@ def delete(request: Request, response: Response, revision: int | None = None):
 
 class ScopeAction(BaseModel):
     revision: int
+    finder_version: int | None = Field(default=None, ge=0)
     kind: str
     key: str
     text: str = Field(default="", max_length=12000)
@@ -249,6 +251,10 @@ def change_scope(body: ScopeAction, request: Request):
     with connection() as db:
         owner, project = at_revision(db, request, body.revision)
         before = report(project)
+        if (body.kind in FINDER_PREFERENCES or body.kind in ("accept", "reject")) and (
+            body.finder_version is not None and body.finder_version != before["finder"]["version"]
+        ):
+            raise HTTPException(409, "The suggestions changed. Reload to review the latest choices.")
         original_count = len(project["sources"])
         row = next((r for r in project["rows"] if r["id"]==body.key), None)
         if row and (row["id"] == visuals.VISUAL_ROW or visuals.superseded(project, row)):
@@ -257,6 +263,11 @@ def change_scope(body: ScopeAction, request: Request):
             apply_action(project, body, before)
         except ValueError as e:
             raise HTTPException(422, str(e))
+        # Browsing another template or deferring an idea doesn't change the approved handoff.
+        if body.kind in FINDER_PREFERENCES:
+            project["finder_version"] = before["finder"]["version"] + 1
+            persist(db, owner, project, body.revision)
+            return report(project)
         source = project["sources"][-1]["id"] if len(project["sources"]) > original_count else None
         resolution = f"{'Removed' if body.kind=='remove' else 'Updated priority for'}: {row['quote']}" if row else None
         return save_scope(db, owner, project, before, source, resolution)

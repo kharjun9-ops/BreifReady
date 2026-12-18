@@ -34,6 +34,13 @@ Use this synthetic request in a fresh browser profile:
 
 Optional demonstrations use separate browser profiles. Ask about an ambiguous payment request to show conditional questions and dependency blockers. Open the same draft in two tabs, save in one, and show revision recovery in the other. Change an estimate after approval to show the new draft and the preserved snapshot. A blocked draft can be copied or downloaded with its blockers identified.
 
+## Demonstrate the Forgotten Requirements Finder
+
+1. In a fresh workspace, enter “Build an online store website for handmade ceramics. We already track inventory.” Open Review. The Finder should skip stock tracking.
+2. Accept the returns policy page, defer shipping rules and reject the admin panel. Reload the page and open **Deferred suggestions**. Select **Revisit** to bring shipping back.
+3. In Export, check the returns page in the checklist, the admin panel under exclusions and the absence of deferred shipping from confirmed work. In Review, inspect the accepted item’s evidence.
+4. Use the project type menu to explore a booking site or portfolio. Changing templates keeps the client’s existing scope and filters the questions. English keywords and a limited catalogue can miss unusual requests.
+
 ## Architecture and trade-offs
 
 ```mermaid
@@ -71,6 +78,8 @@ The browser walkthrough saves `judge-approved.pdf` in its Playwright results dir
 **Local verification on 10 December 2026.** All 28 backend tests and 11 Edge browser tests passed. The production build passed, and all three pages of the approved demo PDF were rendered and inspected. npm audit and pip-audit reported no known vulnerabilities for the checked dependencies.
 
 **Local verification on 12 December 2026.** The production build, 29 backend tests and 13 Edge browser tests passed with the seven-step workspace. Checks included keyboard navigation at 320px, returning to the original request, expanding the score, exporting a draft or approved PDF, and clearing approval and export markers after edits.
+
+**Local verification on 19 December 2026.** The production build, 57 backend tests and 20 Edge browser tests passed. Finder checks covered matching, exclusions, decisions across reloads, stale tabs, approval, keyboard focus and a 320px layout. The backend run reported a Starlette warning about the HTTPX test client. These results apply to the local build.
 
 ## Disclosures and remaining work
 
