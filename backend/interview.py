@@ -1,4 +1,5 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
+from .directions import directions
 import re
 import uuid
 from .estimates import feature_options
@@ -23,7 +24,7 @@ OPTIONS = {
     "Objective": ["Generate enquiries", "Sell products", "Increase bookings", "Showcase work"],
     "Features": ["Contact form", "Search", "Booking", "Customer login", "Online payments"],
     "Deliverables": ["Landing page", "Multi-page website", "Online store", "Design files"],
-    "Design": ["Modern Minimal", "Modern Luxury", "Modern Tech", "Modern Corporate", "Modern Creative"],
+    "Design": [],
     "Budget": ["Fixed cap", "Flexible range", "Request a cost estimate first"],
     "Audience": ["New customers", "Returning customers", "Business buyers", "Internal team"],
     "Deadline": ["Within two weeks", "Within a month", "Flexible launch date"],
@@ -64,7 +65,7 @@ def questions(project, gaps):
         field = q["field"]
         if q["mode"] != "text" or field not in OPTIONS:
             continue
-        options = OPTIONS[field]
+        options = directions(project.get("original",""))["names"][:5] if field == "Design" else OPTIONS[field]
         known = " ".join(r["quote"] for r in rows if r["field"] == field and r["status"] == "Confirmed")
         if q["target"]:
             q["prompt"] = next(g["question"] for g in gaps if g["name"] == field)

@@ -102,3 +102,38 @@ def test_reviewed_speech_stays_in_normal_evidence_pipeline(client):
     assert outcome.status_code == 200, outcome.text
     assert any(e["source"] == "Reviewed answer transcript" for e in outcome.json()["evidence"].values())
 
+
+
+@pytest.mark.parametrize("request_text,key", [
+    ("Modern technology website", "technology"),
+    ("Create a luxury jewelry shop", "jewellery"),
+    ("Create a bakery website with AI chat", "bakery"),
+    ("A modern website", "studio"),
+    ("I want a vintage photography website", "studio"),
+])
+def test_relevant_artwork(request_text, key):
+    from backend.directions import directions
+    from backend.brief_pdf import REFS
+    result = directions(request_text)
+    assert result["collection"] == key
+    assert len(set(result["names"])) == 10
+    if "photography" in request_text:
+        assert all("photography" in name for name in result["names"])
+    for i in range(10):
+        with Image.open(REFS.parent / "themes" / f"{key}-{i}.webp") as image:
+            image.verify()
+
+
+def test_confirmed_theme_and_pdf(client):
+    from pypdf import PdfReader
+    state = start(client, "I need a bakery website.")
+    slide = dict(name="Home", theme="Rustic sourdough", artwork="bakery-0", font="Georgia",
+                 icons=True, icon="Sun", size=16, background="#302210", accent="#ffcc00", ink="#ffffff")
+    save(client, state, expected=422, slides=[dict(slide, artwork="technology-0")])
+    state = save(client, state, slides=[slide])
+    assert "Rustic sourdough" not in state["brief"]
+    state = save(client, state, slides=[slide], confirm=True)
+    assert "Rustic sourdough" in state["brief"] and "icons on (Sun)" in state["brief"]
+    pdf = client.get("/api/brief.pdf", params={"revision": state["revision"]})
+    assert pdf.status_code == 200
+    assert any("AI-generated inspiration" in p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)

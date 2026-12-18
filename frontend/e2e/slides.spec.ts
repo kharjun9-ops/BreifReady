@@ -31,3 +31,26 @@ test('customize five independent pages and hand off the saved design',async({pag
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').first()).toContainText(/Page 1 .*Georgia.*#ffeeaa.*icons off.*Page 5 .*icons on/);
 });
+
+test('bakery suggestions, alternative art and icon persist in the approved brief',async({page})=>{
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('I need a website for my bakery.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
+  const style=page.getByLabel('Slide style');
+  await expect(style.locator('option:not([disabled])')).toHaveCount(5);
+  await expect(style).toContainText('Rustic sourdough');
+  await expect(style).not.toContainText('Robotics');
+  await page.getByText('Show five more').click();
+  await style.selectOption('bakery-5');
+  await page.getByRole('combobox',{name:'Icon',exact:true}).selectOption('Sun');
+  await expect(page.locator('.studio > .artwork')).toContainText('☀');
+  await page.getByRole('button',{name:'Confirm design details'}).click();
+  await expect(page.getByText('Design approved',{exact:true})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Design',exact:true}).click();
+  await expect(style).toHaveValue('bakery-5');
+  await expect(page.getByRole('combobox',{name:'Icon',exact:true})).toHaveValue('Sun');
+  await page.getByRole('button',{name:'Export',exact:true}).click();
+  await expect(page.locator('pre').first()).toContainText(/Cinnamon swirl.*icons on \(Sun\)/);
+});

@@ -17,7 +17,7 @@ import {PixelRift} from './LandingEffects';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
-export type Draft = {interview:Question[]; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
+export type Draft = {directions:{collection:string;topic:string;style:string;names:string[]};interview:Question[]; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
   conflict_resolutions:{title:string;source:string;revision:number}[]; sources:{id:string;text:string}[];

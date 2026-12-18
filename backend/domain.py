@@ -1,4 +1,5 @@
 """Local English extraction. Persist literal evidence, leave interpretations to review."""
+from .directions import directions
 import re
 from .interview import active_rows, questions, suggestions
 from .validation import check_evidence, clauses, criteria, effective_rows, validate
@@ -139,7 +140,7 @@ def report(project):
     estimate = calculate(project, review, blockers)
     brief.append("\n".join(estimate_lines(estimate)))
     return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
-                visuals=visual_view(project), estimate=estimate,
+                directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
                 interview=interview, suggestions=suggestions(project),

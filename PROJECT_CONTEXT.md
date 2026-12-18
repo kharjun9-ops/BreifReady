@@ -423,3 +423,6 @@ The workspace now provides numbered next steps, narrower evidence for mixed webs
 ### Round 2 workflow update
 
 The tracker appears after intake succeeds. The client estimate displays cost and working-day ranges with optional website features. Selecting an extra creates a sourced feature decision. Developer settings retain the existing team inputs and priority controls. Example amounts are illustrative and separate from the official estimate. The slide editor remains unchanged. Codex assisted with implementation and regression tests.
+
+### Round 3 — contextual page styles
+The team confirmed the Round 3 build window is open. Design and the design interview use the original request to suggest styles. Users can select a second set, edit individual pages, attach inspiration and confirm visual preferences. Approved art is labelled as AI-generated inspiration in the PDF appendix. The local library contains ten examples each for bakery, technology, jewellery and general design. This is a finite catalogue, with English keyword matching. Test with “I need a website for my bakery”, select Show five more, choose Cinnamon swirl, change the icon to Sun, confirm and reload. Check the export for the same preferences.

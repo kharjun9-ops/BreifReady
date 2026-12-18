@@ -335,6 +335,14 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
         handoff = state["approval"]["latest"] if state["approval"]["current"] else state
         direction = handoff.get("visuals", {})
         if appendix and direction.get("approved"):
+            seen = set()
+            for slide in direction.get("slides", []):
+                artwork = slide.get("artwork")
+                if artwork and artwork not in seen:
+                    seen.add(artwork)
+                    path = REFS.parent / "themes" / (artwork + ".webp")
+                    if path.is_file():
+                        images.append((slide["theme"] + " | AI-generated inspiration", path.read_bytes()))
             for key, label, *_ in visuals.CATALOGUE:
                 if key in direction["assets"]:
                     path = REFS / (key + ".png")

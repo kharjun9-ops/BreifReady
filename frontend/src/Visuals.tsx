@@ -79,7 +79,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
 
   return <div className="visual-workspace">
     <div className="row"><h2>Choose your design</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
-    <p>Try a modern style or use your own references. Save as inspiration to resume later, or confirm to include these choices in your brief.</p>
+    <p>Explore styles based on your request or add your own inspiration. Save as inspiration to resume later, or confirm to include these choices in your brief.</p>
     {error&&<p className="block" role="alert">{error}</p>}
     {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Retry reference library':'Loading references…'}</button>:
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>
@@ -87,7 +87,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
         <legend>Page designs</legend>
         <Slides draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
       </fieldset>
-      <details open={!direction.slides?.length}><summary>Optional references and design notes</summary>
+      <details open={!direction.slides?.length&&draft.directions.collection==="studio"}><summary>Optional references and design notes</summary>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Style references</legend>
         <div className="reference-grid">

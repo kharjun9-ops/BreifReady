@@ -7,6 +7,7 @@ import uuid
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
+from .directions import directions
 from .validation import add_source, scope_signature
 
 MAX_UPLOAD = 4 * 1024 * 1024
@@ -49,7 +50,9 @@ class ReferenceLink(BaseModel):
 
 class Slide(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"\S")
-    theme: str = Field(pattern="^(Minimal|Luxury|Tech|Corporate|Creative)$")
+    theme: str = Field(min_length=1, max_length=90, pattern=r"^[^\r\n]+$")
+    artwork: str = Field(default="", pattern=r"^(?:(?:bakery|jewellery|technology|studio)-[0-9])?$")
+    icon: str = Field(default="Spark", pattern="^(Spark|Sun|Heart|Diamond|Star|Orbit|Leaf)$")
     font: str = Field(pattern="^(Arial|Georgia|Verdana|Trebuchet MS|Courier New|system-ui|serif|monospace)$")
     size: int = Field(ge=14, le=26)
     background: str = Field(pattern="^#[a-fA-F0-9]{6}$")
@@ -100,6 +103,14 @@ def superseded(project, row):
 
 
 def apply_direction(project, before, body, uploads):
+    suggestions = directions(project.get("original", ""))
+    allowed = {f"{suggestions['collection']}-{i}": name for i, name in enumerate(suggestions["names"])}
+    for slide in body.slides:
+        if slide.artwork:
+            if allowed.get(slide.artwork) != slide.theme:
+                raise ValueError("Select a style from this project's suggestions.")
+        elif slide.theme not in {"Minimal", "Luxury", "Tech", "Corporate", "Creative"}:
+            raise ValueError("Unknown page style.")
     assets = dict((key, name) for key, name, _, _ in CATALOGUE)
     palettes = {key: (name, colors) for key, name, colors in PALETTES}
     if (set(body.assets) - assets.keys() or set(body.uploads) - uploads.keys()
@@ -133,9 +144,9 @@ def apply_direction(project, before, body, uploads):
         if body.layout:
             parts.append(f"Layout: {LAYOUTS[body.layout]}")
         for i, slide in enumerate(body.slides, 1):
-            parts.append(f"Page {i} ({slide.name}) — Modern {slide.theme}, {slide.font} {slide.size}px, "
+            parts.append(f"Page {i} ({slide.name}) — {slide.theme}, {slide.font} {slide.size}px, "
                          f"text {slide.ink}, background {slide.background}, accent {slide.accent}, "
-                         f"icons {'on' if slide.icons else 'off'}")
+                         f"icons {'on (' + slide.icon + ')' if slide.icons else 'off'}")
         source_text = ". ".join(parts)
         source = add_source(project, "Approved visual attributes", source_text)
         project["sources"][-1]["references"] = dict(

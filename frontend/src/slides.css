@@ -1,16 +1,27 @@
-.studio .presets,.studio .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr));gap:8px;margin:18px 0}
-.studio .presets button{display:grid;text-align:left;align-content:start;gap:6px;padding:8px;white-space:normal}
-.studio .presets span{padding:8px;font-size:24px;border-radius:6px}
-.studio i{display:inline-block;width:14px;height:14px;border-radius:50%}
-.studio [aria-pressed=true]{outline:2px solid #28604d;outline-offset:1px}
-.studio .mock{margin:18px 0;padding:clamp(14px,4vw,38px);border-radius:12px;overflow-wrap:anywhere;display:flow-root}
-.mock svg{float:right;width:29%;margin:1em 0 0 5%}
-.mock .headline{font-size:2em;font-weight:bold;line-height:1.04;letter-spacing:-.045em;margin:.7em 0 .35em}
-.mock span{display:inline-block;margin-top:1.2em;border:2px solid;padding:.4em 1em;border-radius:2em}
-.mock.Luxury{text-align:center}
-.mock.Luxury svg{float:none;width:16%;margin:1em auto 0}
-.mock.Tech{background-image:linear-gradient(#80808020 1px,transparent 1px),linear-gradient(90deg,#80808020 1px,transparent 1px);background-size:22px 22px}
-.mock.Creative .headline{text-transform:uppercase}
-.mock.Corporate span{border-radius:2px}
 .studio .tools input,.studio .tools select{display:block;width:100%;height:40px;padding:4px}
 .studio button{overflow-wrap:anywhere;max-width:100%}
+.studio{container-type:inline-size}
+.studio .gallery,.studio .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.studio .presets button{display:grid;align-content:start;min-width:0;gap:8px;text-align:left;padding:5px;background:#fffefa;border:1px solid #bdcbbf;border-radius:12px;color:#173c32;white-space:normal}
+.studio .presets b{padding:0 5px 5px;font-size:.9rem}
+.studio [aria-pressed=true]{outline:2px solid #28604d;outline-offset:1px}
+.studio button:focus-visible{outline:3px solid #ad480f;outline-offset:3px}
+.studio select{display:block;max-width:100%;width:100%;font:inherit;padding:8px;border-radius:6px;color:inherit;background:#fffefa}
+.studio .artwork{position:relative;width:100%;display:flex;align-items:center;isolation:isolate;aspect-ratio:2;overflow:hidden;container-type:inline-size;border-radius:8px;padding-block:4%}
+.studio .artwork img{position:absolute;right:0;top:0;width:66%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 41%);z-index:-1}
+.studio .art-title{display:block;width:49%;padding-left:6%;overflow-wrap:anywhere;line-height:1.01;letter-spacing:-.035em}
+.studio .art-title span{display:block;font:normal 5cqw/1.2 system-ui;margin-bottom:2cqw}
+.studio .art-title .art-rule{height:.48cqw;width:11cqw;margin:3cqw 0 0}
+.studio .layout-1 .art-title{font-style:italic}
+.studio .layout-2 .art-title{text-align:center;letter-spacing:.025em}
+.studio .layout-2 .art-rule{margin-inline:auto}
+.studio .layout-4 .art-title{margin-left:auto;padding:0 6% 0 0;text-align:right}
+.studio .layout-4 img{left:0;mask-image:linear-gradient(-90deg,transparent,#000 41%)}
+.studio .layout-4 .art-rule{margin-left:auto}
+.studio .tools label{min-width:0}
+@container(max-width:425px){.studio .gallery,.studio .tools{grid-template-columns:minmax(0,1fr)}}
+
+.studio .presets{display:contents}
+.studio .inspire{display:grid;place-content:center;border:1px dashed #648477;background:#f1f7ef;border-radius:12px;color:#214d40;min-height:115px;white-space:normal}
+.studio .inspire span{font-size:1.7rem}
+.studio h3[tabindex]{scroll-margin-top:90px}

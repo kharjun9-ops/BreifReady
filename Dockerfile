@@ -17,4 +17,5 @@ RUN python -m pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ ./backend/
 COPY --from=frontend-build /build/dist ./frontend/dist
 COPY --from=frontend-build /build/public/references ./frontend/public/references
+COPY --from=frontend-build /build/public/themes ./frontend/public/themes
 CMD ["python", "-m", "backend.judge_demo"]
