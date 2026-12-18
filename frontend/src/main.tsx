@@ -15,7 +15,9 @@ import {VoiceInput} from './Voice';
 import {DownloadBrief, Estimates} from './Estimate';
 import type {Estimate} from './Estimate';
 import {Landing} from './Landing';
-import {Progress, fieldLabel, blockerLabel} from './Progress';
+import {Progress, fieldLabel} from './Progress';
+import {PendingDecisions} from './PendingDecisions';
+import type {Destination} from './PendingDecisions';
 import type {Step} from './Progress';
 import {PixelRift} from './LandingEffects';
 
@@ -52,6 +54,7 @@ async function api(method:string, body?:unknown, path='/api/draft') {
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Review');
+  const [jump,setJump]=useState<Destination|null>(null);
   const [exportedVersion,setExportedVersion]=useState<string|null>(null);
   const version=draft ? draft.revision+'-'+draft.approval.current : null;
   const [provider,setProvider]=useState('');
@@ -73,9 +76,19 @@ function App(){
   }
   useEffect(()=>{void load();void fetch('/api/provider').then(r=>r.json()).then(p=>setProvider(p.enabled?p.host:'')).catch(()=>{})},[]);
   useEffect(()=>{
+    if(hasDraft&&jump){
+      const section=jump.step==='Approve'?document.getElementById(jump.section):
+        jump.step==='Review'?document.getElementById('decision'):document.getElementById('current-question');
+      if(section){
+        const control=section.querySelector('textarea')??section;
+        control.focus({preventScroll:true});
+        section.scrollIntoView({block:'center'});
+        return;
+      }
+    }
     if(hasDraft&&!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
     if(hasDraft)window.scrollTo({top:0,behavior:'instant'});
-  },[step,hasDraft]);
+  },[step,hasDraft,jump]);
   useEffect(()=>{if(failure)noticeBox.current?.focus()},[failure,notice]);
   async function save(method:string,body?:unknown,path='/api/draft'){
     setBusy(true);setNotice('');setFailure(false);
@@ -84,6 +97,7 @@ function App(){
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
       if(path.startsWith('/api/draft') && method==='DELETE'){
         setStep('Review');
+        setJump(null);
         setExportedVersion(null);
         window.scrollTo({top:0,behavior:'instant'});
       }
@@ -106,12 +120,21 @@ function App(){
   const review:ReviewAction = async (kind,key='',text='',reviewed=false)=>{
     await save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
   };
-  function navigate(next:Step){
+  function navigate(next:Step,target:Destination|null=null){
     if(step==='Design' && next!==step && document.querySelector('.visual-save[data-dirty=true]') &&
       !window.confirm('Leave without saving your design changes?'))return;
     setActive(null);
     setEditing(false);
+    setJump(target);
     setStep(next);
+    if(target?.step==='Review')editor(target.row,target.field);
+  }
+  function openDecision(target:Destination){
+    const unsaved=panel.current?.querySelector<HTMLElement>('form[data-unsaved=true]');
+    if(unsaved&&(target.step!==step||target.step==='Clarify'&&
+      (unsaved.dataset.editing==='true'||unsaved.dataset.question!==target.question))&&
+      !window.confirm('Leave this decision without saving your changes?'))return;
+    navigate(target.step,target);
   }
   function openVisuals(){navigate('Design')}
   function editor(row?:Row,name?:string){
@@ -172,11 +195,12 @@ function App(){
       onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
     step==='Approve'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
-      grill={()=>navigate('Clarify')}/>:
+      open={openDecision}/>:
     step==='Design'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
-    step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction} visuals={openVisuals}/>:step==='Review'?<>
+    step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction}
+      requested={jump?.step==='Clarify'?jump:undefined}/>:step==='Review'?<>
     <div className="row"><h2>What we understood</h2><button onClick={()=>editor()}>Add decision</button></div>
     <p>Check the details below. You can correct any item before moving on to <b>Clarify</b>.</p>
     <Finder draft={draft} busy={busy} save={saveAction}/>
@@ -195,7 +219,7 @@ function App(){
       <h2 id="source-title">{step==='Describe'?'Your draft':'Original request'}</h2>
       {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
-      {draft.blockers.length>0&&<p className="block"><b>Needs clarification</b><br/>{draft.blockers.map(blockerLabel).join(', ')}</p>}
+      <PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
       <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
       <Scope draft={draft} busy={busy} change={change} edit={editor}/><Scratchpad/>

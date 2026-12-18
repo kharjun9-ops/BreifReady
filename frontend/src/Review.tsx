@@ -4,6 +4,8 @@ import {EstimateSummary} from './Estimate';
 import type {Estimate} from './Estimate';
 import './review.css';
 import {blockerLabel,fieldLabel} from './Progress';
+import {PendingDecisions} from './PendingDecisions';
+import type {Destination} from './PendingDecisions';
 
 export type EvidenceCheck = {state:'linked'|'review'|'invalid'; source:string; context:string|null; message:string};
 export type Finding = {id:string; category:string; title:string; message:string; critical:boolean; rows:string[];
@@ -12,7 +14,7 @@ export type Criterion = {row:string; requirement:string; state:string; text:stri
 export type Snapshot = {revision:number; approved_at:string; brief:string; checklist:string; questions:string; estimate?:Estimate};
 export type Approval = {current:boolean; eligible:boolean; latest:Snapshot|null};
 export type ReviewAction = (kind:'dependency'|'criterion'|'approve', key?:string, text?:string, reviewed?:boolean)=>Promise<void>;
-type Props = {draft:Draft; busy:boolean; review:ReviewAction; edit:(row:Row)=>void; grill:()=>void; estimate:()=>void};
+type Props = {draft:Draft; busy:boolean; review:ReviewAction; edit:(row:Row)=>void; open:(target:Destination)=>void; estimate:()=>void};
 
 export function EvidenceLink({check}:{check:EvidenceCheck}){
   return <div className="evidence-link">
@@ -26,14 +28,14 @@ function DecisionForm({label, initial, button, busy, save}:{
   label:string; initial:string; button:string; busy:boolean; save:(text:string)=>Promise<void>
 }){
   const [text,setText]=useState(initial);
-  return <form onSubmit={e=>{e.preventDefault();void save(text)}}>
+  return <form data-unsaved={text!==initial} onSubmit={e=>{e.preventDefault();void save(text)}}>
     <label>{label}<textarea rows={3} value={text} maxLength={12000} onChange={e=>setText(e.target.value)}/></label>
     <button disabled={busy||!text.trim()}>{button}</button>
   </form>
 }
 
-function FindingRow({finding,draft,busy,review,edit,grill}:Props&{finding:Finding}){
-  return <section className="review-item">
+function FindingRow({finding,draft,busy,review,edit,open}:Props&{finding:Finding}){
+  return <section id={'finding-'+finding.id} tabIndex={-1} className="review-item">
     <div className="row"><h4>{blockerLabel(finding.title)}</h4>
       <span className={'review-state '+(finding.resolved?'resolved':finding.critical?'critical':'')}>
         {finding.resolved?'Resolved':finding.critical?'Blocks approval':'Open decision'}
@@ -45,7 +47,9 @@ function FindingRow({finding,draft,busy,review,edit,grill}:Props&{finding:Findin
         <span>{row.quote}</span><small>{fieldLabel(row.field)} · Review decision →</small>
       </button>
     })}
-    {finding.id==='payment-methods'&&<button onClick={grill}>Answer payment questions</button>}
+    {finding.id==='payment-methods'&&<button disabled={busy} onClick={()=>open({
+      step:'Clarify',question:finding.id,revision:draft.revision
+    })}>Answer payment questions</button>}
     {finding.decision&&<DecisionForm key={finding.resolved?.source??finding.decision.join(',')}
       label="Agreed decision" initial={finding.resolved?.text??''}
       button={finding.resolved?'Update decision':'Save decision'} busy={busy}
@@ -75,10 +79,10 @@ export function Review(props:Props){
           </details>}
       </section>
     })}
-    <section className="review-group">
+    <section className="review-group" id="criteria" tabIndex={-1}>
       <h3>How we’ll know it’s complete</h3>
       <p>Check or edit the result you expect for each feature. Your developer can test it after the work is built.</p>
-      {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row}>
+      {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row} id={'criterion-'+c.row}>
         <div className="row"><h4>{c.requirement}</h4><span className={'review-state '+(c.state==='Reviewed'?'resolved':'critical')}>{c.state}</span></div>
         <DecisionForm key={c.state+':'+c.text} label="Expected result" initial={c.text}
           button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
@@ -92,7 +96,7 @@ export function Review(props:Props){
         <EstimateSummary estimate={current&&latest?.estimate?latest.estimate:draft.estimate}/>}
       {current&&latest?<p className="approval-status">Revision {latest.revision} approved on <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time>.</p>:
       <>
-        {!eligible&&<div className="block"><b>Resolve these items before approval</b><ul>{draft.blockers.map(b=><li key={b}>{blockerLabel(b)}</li>)}</ul></div>}
+        {!eligible&&<PendingDecisions draft={draft} busy={busy} open={props.open} final/>}
         {eligible&&<p>Review revision {draft.revision}. You can see any open questions in Export.</p>}
         <details><summary>Preview this revision</summary><pre>{draft.brief}</pre><h4>Deliverables checklist</h4>
           <pre>{draft.checklist}</pre>{draft.questions&&<><h4>Open questions</h4><pre>{draft.questions}</pre></>}

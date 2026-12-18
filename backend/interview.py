@@ -1,5 +1,4 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
-from .directions import directions
 import re
 from .estimates import feature_options
 from .conversation import record, reply
@@ -23,8 +22,7 @@ OPTIONS = {
     "Content ownership": ["Client supplies content", "Team supplies content", "Shared responsibility"],
     "Objective": ["Generate enquiries", "Sell products", "Increase bookings", "Showcase work"],
     "Features": ["Contact form", "Search", "Booking", "Customer login", "Online payments"],
-    "Deliverables": ["Landing page", "Multi-page website", "Online store", "Design files"],
-    "Design": [],
+    "Deliverables": ["Landing page", "Multi-page website", "Online store"],
     "Budget": ["Fixed cap", "Flexible range", "Request a cost estimate first"],
     "Audience": ["New customers", "Returning customers", "Business buyers", "Internal team"],
     "Deadline": ["Within two weeks", "Within a month", "Flexible launch date"],
@@ -60,6 +58,8 @@ def questions(project, gaps):
             queue.append(followup)
     for gap in sorted(gaps, key=lambda f: (f["name"] not in ROOTS, -f["weight"])):
         field = gap["name"]
+        if field == "Design":
+            continue  # The dedicated Design step owns both missing and unclear visual preferences.
         unclear = [r for r in rows if r["field"] == field and r["status"] == "Unclear"]
         if unclear:
             for row in unclear:
@@ -81,13 +81,13 @@ def questions(project, gaps):
         field = q["field"]
         if q["mode"] != "text" or field not in OPTIONS:
             continue
-        options = directions(project.get("original",""))["names"][:5] if field == "Design" else OPTIONS[field]
+        options = OPTIONS[field]
         known = " ".join(r["quote"] for r in rows if r["field"] == field and r["status"] == "Confirmed")
         if q["target"]:
             q["prompt"] = next(g["question"] for g in gaps if g["name"] == field)
         if field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
-            q["prompt"] = "What should the redesign improve most?"
-            options = ["Refresh the visual identity", "Improve mobile usability", "Simplify navigation", "Increase enquiries"]
+            q["prompt"] = "What should visitors find easier to do?"
+            options = ["Find information", "Get in touch", "Book a service", "Buy a product"]
         elif field == "Budget" and known:
             q["prompt"] = "How should we treat the stated budget?"
         elif field == "Deliverables" and re.search(r"pages?|website", known, re.I):

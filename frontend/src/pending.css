@@ -1,0 +1,26 @@
+.pending-decisions {margin:16px 0; padding-bottom:6px}
+.pending-decisions p {margin:4px 0 12px; font-size:.9rem; line-height:1.45; color:#594d30}
+.pending-decisions ul {list-style:none; padding:0; margin:0}
+.pending-decisions li {border-top:1px solid #cfc5a6}
+.pending-decisions button {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px 12px;
+  width:100%;
+  min-height:44px;
+  padding:10px 0;
+  border:none;
+  background:transparent;
+  text-align:left;
+  line-height:1.35;
+  color:#24372d;
+  overflow-wrap:anywhere;
+}
+.pending-step {display:inline-flex; align-items:center; gap:4px; color:#1b563d; font-size:.86rem; flex-shrink:0; white-space:nowrap}
+.pending-decisions button:hover,.pending-decisions button:focus-visible {background:#e5dcbd}
+.pending-decisions button:hover .pending-step,.pending-decisions button:focus-visible .pending-step {
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.review-item:focus-within {border-top-color:#33664c}

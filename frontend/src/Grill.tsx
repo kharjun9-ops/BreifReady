@@ -14,7 +14,7 @@ export type Turn = {
   status:'current'|'replaced'|'past'|'deferred';
 };
 type Props = {
-  draft:Draft; busy:boolean; visuals:()=>void;
+  draft:Draft; busy:boolean; requested?:{question:string;revision:number};
   save:(kind:string,key:string,text?:string,choices?:string[],complete?:boolean,mode?:'text'|'voice')=>Promise<boolean>;
 };
 type Input = {id:string; choices:string[]; details:string; complete:boolean; voice:boolean};
@@ -53,14 +53,16 @@ function History({turns,disabled,edit}:{turns:Turn[];disabled:boolean;edit:(turn
   </div>;
 }
 
-export function Grill({draft,busy,save,visuals}:Props){
-  const pending=draft.interview.filter(q=>!q.deferred);
-  const deferred=draft.interview.filter(q=>q.deferred);
+export function Grill({draft,busy,save,requested}:Props){
+  // Opening a deferred decision previews it without changing the saved draft.
+  const selected=requested?.revision===draft.revision?draft.interview.find(q=>q.id===requested.question):undefined;
+  const pending=draft.interview.filter(q=>!q.deferred||q===selected);
+  const deferred=draft.interview.filter(q=>q.deferred&&q!==selected);
   const [editing,setEditing]=useState<Input|null>(null);
   // Keep the unfinished reply intact while the user corrects a different turn.
   const [writing,setWriting]=useState<Input|null>(null);
   const prior=editing&&draft.conversation.find(t=>t.id===editing.id&&t.status==='current');
-  const q=prior?.question??pending[0];
+  const q=prior?.question??selected??pending[0];
   const input=prior&&editing?editing:writing&&writing.id===q?.id?writing:
     {id:q?.id,choices:[],details:'',complete:false,voice:false};
   const title=useRef<HTMLHeadingElement>(null);
@@ -68,6 +70,13 @@ export function Grill({draft,busy,save,visuals}:Props){
   const first=useRef(true);
   const size=draft.conversation.length;
   const [feedback,setFeedback]=useState('');
+
+  useEffect(()=>{
+    if(requested){
+      setEditing(null);
+      setFeedback('');
+    }
+  },[requested]);
 
   useEffect(()=>{
     if(anchor.current){
@@ -120,11 +129,12 @@ export function Grill({draft,busy,save,visuals}:Props){
       <small>{pending.length} to answer · {deferred.length} saved for later</small></div>
     {!!size&&<History turns={draft.conversation} disabled={busy||!!prior} edit={edit}/>}
     <div role="status" className="grill-feedback">{feedback}</div>
-    {q?<form className="answer" key={prior?.id??q.id+'-'+size}
+    {q?<form className="answer" key={prior?.id??q.id+'-'+size} data-question={q.id}
+      data-editing={!!prior} data-unsaved={!!prior||!!input.details||!!input.choices.length||input.complete}
       onSubmit={e=>{e.preventDefault();void submit('answer')}}>
       <div className="grill-question">
         <small>{prior?'Editing your answer':'Grill Me'} · {q.topic??fieldLabel(q.field)}</small>
-        <h3 ref={title} tabIndex={-1}>{q.prompt}</h3>
+        <h3 id="current-question" ref={title} tabIndex={-1}>{q.prompt}</h3>
         {row&&<blockquote>{row.quote}</blockquote>}
         <SpeakQuestion text={q.prompt}/>
       </div>
@@ -138,7 +148,6 @@ export function Grill({draft,busy,save,visuals}:Props){
               onChange={()=>pick(option)}/>{option}</label>)}
           {input.choices.length>0&&<button className="link" type="button" onClick={()=>update({choices:[]})}>Clear selection</button>}
         </div>
-        {q.field==='Design'&&!prior&&<button type="button" onClick={visuals}>Choose your design</button>}
         <div className="grill-composer">
           <label htmlFor="interview-answer">{q.mode==='yesno'?'Add details (optional)':
             q.options.length?'Add details or write your own answer':'What should the brief say?'}</label>
@@ -162,7 +171,7 @@ export function Grill({draft,busy,save,visuals}:Props){
           <button type="button" key={reason} className="link" onClick={()=>void submit('defer',reason)}>{reason}</button>)}</div>
       </fieldset>
     </form>:<h3 tabIndex={-1} ref={title}>{deferred.length?'You can return to the questions below whenever you’re ready.':
-      'You’re caught up. Choose Design to show how your project should look.'}</h3>}
+      'You’re caught up. Continue to the next step when you’re ready.'}</h3>}
     {!!deferred.length&&<section className="grill-deferred"><h3>Questions for later</h3>
       {deferred.map(item=><div key={item.id}><span>{item.prompt}<small>{item.deferred}</small></span>
         <button type="button" disabled={busy||!!prior} aria-description={item.prompt}

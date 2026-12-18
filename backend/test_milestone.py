@@ -72,8 +72,30 @@ def test_style_does_not_obscure_outcome_or_amount():
     assert extract("Budget undecided.")[0]["status"] == "Unclear"
 
 
-def test_modern_style_does_not_imply_a_redesign():
-    for original, redesign in [("Create a modern website.", False), ("Modernize my website.", True)]:
+def test_clarify_keeps_business_goals_and_leaves_visual_decisions_to_design():
+    for original, update in [("Create a website.", False), ("Create a modern website.", False),
+                             ("Modernize my website.", True), ("Redesign our website.", True)]:
         state = report(dict(original=original, rows=extract(original), reviewed=[], revision=1))
         objective = next(q for q in state["interview"] if q["field"] == "Objective")
-        assert ("redesign" in objective["prompt"]) == redesign
+        assert ("What should visitors find easier to do?" == objective["prompt"]) == update
+        assert all(q["field"] != "Design" for q in state["interview"])
+        assert not any(word in text.lower() for q in state["interview"] for text in [q["prompt"], *q["options"]]
+                       for word in ("design", "visual", "palette"))
+        assert "Design: To be confirmed" in state["brief"]
+        assert state["directions"]["names"]
+
+
+def test_resuming_an_old_interview_keeps_design_evidence_out_of_the_question_queue():
+    original = "Create a website."
+    design = dict(id="field-Design", field="Design", prompt="Which visual choices do you prefer?",
+                  target=None, parent=None, mode="single", options=["Minimal"])
+    source = dict(id="old-answer", type="Questionnaire answer", text="Minimal",
+                  turn=dict(question=design, kind="answer", choices=["Minimal"], details="", complete=False))
+    row = dict(id="preference", field="Design", question="field-Design", status="Confirmed",
+               quote="Minimal", start=0, end=7, source=source["id"])
+    draft = report(dict(original=original, rows=[*extract(original), row], reviewed=[], revision=2,
+                        sources=[source], deferred={"field-Design":"Decide later"}, revisit="field-Design"))
+    assert draft["conversation"] == []
+    assert all(q["field"] != "Design" for q in draft["interview"])
+    assert draft["evidence"]["preference"]["state"] == "linked"
+    assert "Design: Minimal" in draft["brief"]

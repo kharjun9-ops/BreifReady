@@ -437,3 +437,11 @@ Implemented the second improvement from the Round 2 submission in Review and the
 ### Round 3 update — Conversational Grill Me
 
 The third improvement from the Round 2 submission is implemented in Clarify. The interview records question wording, selected options, text and deferrals with the draft sources. Editing an active turn creates fresh evidence while retaining earlier turns. Local rules revisit dependent decisions about payments, sign-in, booking type and booking confirmation. Unrelated answers remain in scope. Users can still review transcripts or respond by typing. Codex assisted implementation and verification, with TasteSkill 2.6 guidance for the conversation layout. The judging guide includes scenarios and verification steps.
+
+### Clarify and Design
+
+Visual preferences belong in the separate Design step. Clarify skips visual questions and choices, including those deferred in older drafts. Earlier design decisions remain in the saved evidence and scope. For existing sites, Clarify can still ask what visitors should be able to accomplish.
+
+### Pending decision shortcuts
+
+The sidebar and final approval checklist link open decisions to Review, Clarify or Approve. A deferred question can be opened without saving an answer. Payment dependencies open the corresponding decision field, and the feature check opens the next unreviewed expected result. When all remaining decisions belong in Approve, the sidebar displays “Pending approval decisions”.

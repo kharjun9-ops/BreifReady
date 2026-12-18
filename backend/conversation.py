@@ -57,6 +57,14 @@ def history(project, interview):
         if not turn:
             continue
         q = turn["question"]
+        # Keep older visual decisions in their evidence records without reopening
+        # retired design prompts when somebody resumes a conversation.
+        if q["field"] == "Design" or q["prompt"] == "What should the redesign improve most?":
+            continue
+        if q["field"] == "Deliverables" and "Design files" in q["options"]:
+            q = dict(q, options=[option for option in q["options"] if option != "Design files"])
+            if "Design files" in turn["choices"]:
+                turn = dict(turn, choices=[], details=source["text"])
         if turn.get("replaces"):
             replaced.add(turn["replaces"])
         if turn["kind"] == "defer":

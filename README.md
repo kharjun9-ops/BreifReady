@@ -7,6 +7,8 @@ The project overview is at `/`. **Enter workspace** opens the existing app at `/
 
 Follow **Describe → Review → Clarify → Design → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Review active. Select any step to revisit it. Describe shows the saved request. Review shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
 
+Select an item under **Needs clarification** to open its question or decision. Each item shows the step where you can resolve it. When only approval checks remain, the heading changes to **Pending approval decisions**. Choose the feature check to jump to the next expected result that needs review.
+
 ## Run the discovery workspace
 
 From the repository root, use a project Python virtual environment. Install the backend with `python -m pip install -r backend/requirements.txt` and run `python -m uvicorn backend.main:app --reload`. In a second terminal, enter `frontend`, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. The browser sends API requests through Vite to port 8000.
@@ -39,7 +41,7 @@ Open **Approve** to inspect evidence, resolve scope conflicts, agree on payment 
 
 Resolve blockers, preview the handoff, and approve the displayed revision. The server saves a timestamped snapshot of the reviewed scope and handoff. Scope and criterion edits require a new approval. The previous snapshot stays available in Approve, and draft copy actions identify unresolved blockers.
 
-Open **Design** from the workspace or a design question in **Clarify**. Choose any of the six original reference thumbnails created for Team TechChase with Codex assistance, add screenshots or links, and describe the specific details to carry forward. Save inspiration before deciding, or confirm the selected details to add them to Design and the handoff. The brief records reference provenance. URLs stay as links and BriefReady does not request their contents.
+Open **Design** in step 4 to choose visual preferences. Clarify skips design questions even when the original wording is vague. Choose any of the six original reference thumbnails created for Team TechChase with Codex assistance, add screenshots or links, and describe the specific details to carry forward. Save inspiration before deciding, or confirm the selected details to add them to Design and the handoff. The brief records reference provenance. URLs stay as links and BriefReady does not request their contents.
 
 Reference uploads support still PNG, JPEG, and WebP images up to 4 MB. BriefReady stores a normalized image in private draft storage. Removing a selected image reopens its approved visual direction. Deleting a draft deletes its stored images. Avoid uploading confidential or third-party material without permission.
 
