@@ -1,4 +1,4 @@
-"""Readable intake copy. Never use the transformed text as a source offset."""
+"""Normalize the analysis copy while retaining the original submission separately."""
 import re
 
 REQUEST = r"i (?:want(?: you to (?:make|build|create))?|need|would like) (?:a |an )?website"
@@ -45,6 +45,21 @@ def clean_request(original):
 
 # Only expand shorthand with a clear meaning in the surrounding phrase.
 CORRECTIONS = {
+    r"websitte|wevsiet|websute": "website",
+    r"web\s+site": "website",
+    r"pymts?|paymnts?|payements": "payments",
+    r"bookng|boking": "booking",
+    r"loggin|log-in|log\s+inn": "login",
+    r"shopp?ing basket|shopping bag": "shopping cart",
+    r"wish list": "wishlist",
+    r"ppl": "people",
+    r"shld": "should",
+    r"wld": "would",
+    r"bcz": "because",
+    r"(?<=i )hv|(?<=we )hv": "have",
+    r"biz(?=\s+(?:site|website|needs?|requires?))": "business",
+    r"(?<=\d )wks?": "weeks",
+    r"(?<=\d )dys?": "days",
     r"resturant|restauraant|restaraunt|restaurent|resto": "restaurant",
     r"webiste|wesbite|websit|webstie|websiet": "website",
     r"cloting|clothng|cloathing|clohing": "clothing",
@@ -87,9 +102,18 @@ def merge_site_requests(text):
 
 
 def normalize(text):
-    text = re.sub(r"\b(?:jewelry|jewellry|jewellary|jewelery)\b","jewellery",text,flags=re.I)
-    for pattern, replacement in CORRECTIONS.items():
-        text = re.sub(r"\b(?:" + pattern + r")\b", replacement, text, flags=re.I)
+    # Preserve links and email addresses when expanding informal wording.
+    protected = re.compile(r"(?<!\S)(?:(?:https?://|www\.)\S+|[^\s@]+@[^\s@]+)", re.I)
+    def expand(fragment):
+        fragment = re.sub(r"\b(?:jewelry|jewellry|jewellary|jewelery)\b","jewellery",fragment,flags=re.I)
+        for pattern, replacement in CORRECTIONS.items():
+            fragment = re.sub(r"\b(?:" + pattern + r")\b", replacement, fragment, flags=re.I)
+        return fragment
+    pieces, pos = [], 0
+    for link in protected.finditer(text):
+        pieces.extend([expand(text[pos:link.start()]), link[0]])
+        pos = link.end()
+    text = "".join([*pieces, expand(text[pos:])])
     text = re.sub(r"\b(the|a|an|my|our|for|to|and|need|want|website|login|please|I)(?:\s+\1)+\b",
                   r"\1", text, flags=re.I)
     text = re.sub(r'(?<=[.!?])(?=[A-Z][a-z]|customers?\b|users?\b|the\b|our\b)', ' ', text)
@@ -165,6 +189,10 @@ def meaning(row):
         value = re.sub(r'^(customers?|users?|staff|guests?) (?:must be able to|must|can) ',r'\1 ',value)
         value = re.sub(r'^(customers|users|guests) ',lambda m:m[1][:-1]+' ',value)
         value = re.sub(r'\b(?:log in|sign[ -]?in)\b','login',value)
+        value = re.sub(r'\b(?:shopping basket|shopping bag)\b','shopping cart',value)
+        value = re.sub(r'\b(?:e-?mail newsletter|newsletter sign[ -]?up)\b','newsletter',value)
+        value = re.sub(r'\b(?:reset password|password reset)\b','password recovery',value)
+        value = re.sub(r'\b(?:table booking|table reservation)s?\b','table reservation',value)
         value = re.sub(r'^(?:let|allow) (customers?|users?|staff|guests?) (?:to )?',lambda m:m[1].removesuffix('s')+' ',value)
         value = re.sub(r'\b(?:stock notifications?|back[ -]in[ -]stock alerts?)\b','stock alerts',value)
         value = {'saved favourites':'wishlist','wish list':'wishlist','save favourite pieces':'wishlist',

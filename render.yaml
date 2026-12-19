@@ -9,3 +9,5 @@ services:
         value: "10000"
       - key: BRIEFREADY_DB
         value: /tmp/briefready.sqlite3
+      - key: BRIEFREADY_TEMPORARY_STORAGE
+        value: "1"

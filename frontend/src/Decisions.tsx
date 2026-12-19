@@ -3,22 +3,64 @@ import type {Draft,Row} from './main';
 import type {Step} from './Progress';
 
 type Props={draft:Draft;busy:boolean;save:(kind:string,key:string,text?:string)=>Promise<boolean>;navigate:(s:Step)=>void};
-export function Notes({draft,busy,save,step,navigate}:Props & {step:Step}){
+type NoteDrafts=Partial<Record<Step,string>>;
+
+export function SideNote({text,change,busy,children}:{
+  text:string;change:(value:string)=>void;busy:boolean;children?:React.ReactNode;
+}){
+  return <div className="side-note">
+    <label htmlFor="developer-note">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8M8 12h5"/>
+      </svg>
+      Note for the developer
+      <small>Optional</small>
+    </label>
+    <textarea id="developer-note" rows={2} disabled={busy} maxLength={2000}
+      placeholder="Anything else they should know?" value={text} onChange={e=>change(e.target.value)}/>
+    {children}
+  </div>;
+}
+
+export function Notes({draft,busy,save,step,navigate,drafts,setDrafts,sidebar}:Props & {
+  sidebar:boolean;
+  step:Step;drafts:NoteDrafts;setDrafts:React.Dispatch<React.SetStateAction<NoteDrafts>>;
+}){
   const notes=draft.developer_notes??{};
   const [source,setSource]=useState(step);
-  const [text,setText]=useState(notes[step]??'');
+  const text=drafts[source]??notes[source]??'';
+  const changed=text.trim()!==(notes[source]??'');
+  async function saveNote(){
+    if(await save('note',source,text)){
+      setDrafts(prev=>{const copy={...prev};delete copy[source];return copy});
+    }
+  }
   const [proposal,setProposal]=useState('');
+  const change=(value:string)=>setDrafts(prev=>({...prev,[source]:value}));
+  const propose=notes[source]&&<details><summary>Propose a feature from this note</summary>
+    <label>Feature for review<input value={proposal} onChange={e=>setProposal(e.target.value)}/></label>
+    <button disabled={busy||!proposal.trim()} onClick={async()=>{if(await save('propose-note',source,proposal))navigate('Requirements')}}>Send for review</button>
+  </details>;
+  if(sidebar){
+    return <SideNote text={text} change={change} busy={busy}>
+      {changed&&<div className="row">
+        <small>Unsaved</small>
+        <button type="button" disabled={busy} onClick={()=>void saveNote()}>{text.trim()?'Save note':'Remove note'}</button>
+      </div>}
+      {!changed&&propose}
+    </SideNote>;
+  }
   return <details className="devnotes"><summary>Additional notes for the developer ({Object.keys(notes).length})</summary>
     {Object.entries(notes).map(([key,value])=><div key={key}>
       <p><b>{key}</b> · {value}</p>
-      <button type="button" disabled={busy} onClick={()=>{setSource(key as Step);setText(value);setProposal('')}}>Edit {key} note</button>
+      <button type="button" disabled={busy} onClick={()=>{setSource(key as Step);setProposal('')}}>Edit {key} note</button>
     </div>)}
-    <label>{source} note<textarea rows={3} maxLength={2000} value={text} onChange={e=>setText(e.target.value)}/></label>
-    <button disabled={busy||text.trim()===(notes[source]??'')} onClick={()=>void save('note',source,text)}>{text.trim()?'Save note':'Remove note'}</button>
-    {notes[source]&&<details><summary>Propose a feature from this note</summary>
-      <label>Feature for review<input value={proposal} onChange={e=>setProposal(e.target.value)}/></label>
-      <button disabled={busy||!proposal.trim()} onClick={async()=>{if(await save('propose-note',source,proposal))navigate('Requirements')}}>Send for review</button>
-    </details>}
+    {source!==step&&<button type="button" onClick={()=>{setSource(step);setProposal('')}}>Back to {step} note</button>}
+    <label>{source} note<textarea rows={3} disabled={busy} maxLength={2000} value={text}
+      onChange={e=>change(e.target.value)}/></label>
+    {changed&&<small>Unsaved · Kept in this tab until you refresh.</small>}
+    <button disabled={busy||!changed} onClick={()=>void saveNote()}>{text.trim()?'Save note':'Remove note'}</button>
+    {propose}
   </details>
 }
 

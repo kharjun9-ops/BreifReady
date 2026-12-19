@@ -5,8 +5,8 @@ import './style.css';
 import {Scope, Scratchpad} from './Discovery';
 import type {Change} from './Discovery';
 import {Grill} from './Grill';
-import type {Question,Turn} from './Grill';
-import {Notes, Decisions} from './Decisions';
+import type {Question,Turn,ReplyBuffer} from './Grill';
+import {Notes, Decisions, SideNote} from './Decisions';
 import {Requirements} from './Requirements';
 import type {FinderState,Suggestion} from './Finder';
 import {EvidenceLink, Review, ExpectedResults} from './Review';
@@ -56,6 +56,22 @@ async function api(method:string, body?:unknown, path='/api/draft') {
 }
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
+  const [buffer,setBuffer]=useState<ReplyBuffer>({replies:{}});
+  const [noteDrafts,setNoteDrafts]=useState<Partial<Record<Step,string>>>({});
+  const [replyError,setReplyError]=useState('');
+  const [offline,setOffline]=useState(!navigator.onLine);
+  function clearDraftInputs(){
+    setBuffer({replies:{}});setNoteDrafts({});setReplyError('');setRequestEdit(null);
+  }
+  useEffect(()=>{
+    function connectionChanged(){setOffline(!navigator.onLine)}
+    window.addEventListener('offline',connectionChanged);
+    window.addEventListener('online',connectionChanged);
+    return ()=>{
+      window.removeEventListener('offline',connectionChanged);
+      window.removeEventListener('online',connectionChanged);
+    };
+  },[]);
   const [note,setNote]=useState('');
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Requirements');
   const [jump,setJump]=useState<Destination|null>(null);
@@ -63,6 +79,7 @@ function App(){
   const [exportedVersion,setExportedVersion]=useState<string|null>(null);
   const version=draft ? draft.revision+'-'+draft.approval.current : null;
   const [provider,setProvider]=useState('');
+  const [temporary,setTemporary]=useState(false);
   const [refresh,setRefresh]=useState(false);
   const [failure,setFailure]=useState(false);
   const panel=useRef<HTMLElement>(null), noticeBox=useRef<HTMLDivElement>(null);
@@ -74,17 +91,31 @@ function App(){
   async function load(){
     setBusy(true);
     try{
-      setDraft(await api('GET'));setReady(true);setNotice('');setFailure(false);setRefresh(false);
+      // Retry a transient read once. Never replay writes after an uncertain response.
+      const latest=await api('GET').catch(async error=>{
+        if(!(error instanceof RequestError)||![0,502,503,504].includes(error.status))throw error;
+        await new Promise(resolve=>setTimeout(resolve,400));
+        return api('GET');
+      });
+      if(!latest||latest.original!==draft?.original)clearDraftInputs();
+      setDraft(latest);setReady(true);setNotice('');setFailure(false);setRefresh(false);
       setEditing(false);setActive(null);
-    }catch{setFailure(true);setNotice('Could not open your workspace. Check the connection and try again.')}
+    }catch{setFailure(true);setRefresh(ready);setNotice('Could not open your workspace. Check the connection and try again.')}
     finally{setBusy(false)}
   }
-  useEffect(()=>{void load();void fetch('/api/provider').then(r=>r.json()).then(p=>setProvider(p.enabled?p.host:'')).catch(()=>{})},[]);
+  useEffect(()=>{
+    void load();
+    void fetch('/api/provider').then(r=>r.json()).then(p=>{
+      setProvider(p.enabled?p.host:'');
+      setTemporary(Boolean(p.temporary_storage));
+    }).catch(()=>{});
+  },[]);
   useEffect(()=>{
     if(hasDraft&&jump){
       const section=jump.step==='Approve'?document.getElementById(jump.section):
         jump.step==='Requirements'?document.getElementById('decision'):document.getElementById('current-question');
       if(section){
+        if(section instanceof HTMLDetailsElement)section.open=true;
         const control=section.querySelector('textarea')??section;
         control.focus({preventScroll:true});
         section.scrollIntoView({block:'center'});
@@ -96,11 +127,12 @@ function App(){
   },[step,hasDraft,jump]);
   useEffect(()=>{if(failure)noticeBox.current?.focus()},[failure,notice]);
   async function save(method:string,body?:unknown,path='/api/draft'){
-    setBusy(true);setNotice('');setFailure(false);
+    setBusy(true);setNotice('');setFailure(false);setReplyError('');
     try{
       if(path==='/api/draft'&&method==='POST')setStep('Requirements');
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
       if(path.startsWith('/api/draft') && method==='DELETE'){
+        clearDraftInputs();
         setStep('Requirements');
         setJump(null);
         setExportedVersion(null);
@@ -112,8 +144,14 @@ function App(){
       return true;
     }
     catch(e){
+      if(e instanceof RequestError&&e.status===422&&path==='/api/scope'&&step==='Clarify'&&
+         ['answer','edit-answer'].includes((body as {kind:string}).kind)){
+        setReplyError(e.message);
+        requestAnimationFrame(()=>document.getElementById('interview-answer')?.focus());
+        return false;
+      }
       setNotice((e as Error).message);setFailure(true);
-      setRefresh(e instanceof RequestError&&(e.status===409||e.status===0));
+      setRefresh(e instanceof RequestError&&[0,409,502,503,504].includes(e.status));
       return false;
     }finally{setBusy(false)}
   }
@@ -127,10 +165,13 @@ function App(){
     return save('POST',{kind,key,text,reviewed,revision:draft?.revision},'/api/review');
   };
   function navigate(next:Step,target:Destination|null=null){
+    if((editing||step!==next)&&panel.current?.querySelector('form[data-unsaved=true]:not(.answer)')&&
+      !window.confirm('Leave this step and discard your unsaved changes?'))return;
     if(step==='Design' && next!==step && document.querySelector('.visual-save[data-dirty=true]') &&
       !window.confirm('Leave without saving your design changes?'))return;
     if(step==='Estimate' && next!==step && document.querySelector('.customer-budget form[data-dirty=true]') &&
       !window.confirm('Leave without saving your budget?'))return;
+    setReplyError('');
     setActive(null);
     setEditing(false);
     setShowProject(false);
@@ -139,10 +180,6 @@ function App(){
     if(target?.step==='Requirements')editor(target.row,target.field);
   }
   function openDecision(target:Destination){
-    const unsaved=panel.current?.querySelector<HTMLElement>('form[data-unsaved=true]');
-    if(unsaved&&(target.step!==step||target.step==='Clarify'&&
-      (unsaved.dataset.editing==='true'||unsaved.dataset.question!==target.question))&&
-      !window.confirm('Leave this decision without saving your changes?'))return;
     navigate(target.step,target);
   }
   function openVisuals(){navigate('Design')}
@@ -161,18 +198,25 @@ function App(){
     }catch{setNotice('Clipboard unavailable. Select the output text and copy it manually.')}
   }
   const check=active&&draft?.evidence[active.id];
+  const decisionChanged=value!==(active?.quote??'') || na || complete ||
+    confirmed!==(active?active.status==='Confirmed':true) || (!!active&&field!==active.field);
   const estimating=step==='Estimate'&&!editing;
   const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
   const requestText=draft?.cleaned??draft?.original??'';
   const chars=Array.from(requestText);
   const [requestEdit,setRequestEdit]=useState<string|null>(null);
   const handoff = draft?.approval.current && draft.approval.latest ? draft.approval.latest : draft;
+  const noteInSidebar=step==='Describe'||step==='Requirements';
+  const developerNotes=draft&&!editing&&<Notes key={step} step={step} sidebar={noteInSidebar} draft={draft} busy={busy}
+    save={saveAction} navigate={navigate} drafts={noteDrafts} setDrafts={setNoteDrafts}/>;
   return <><a className="skip-link" href="#main-content">Skip to main content</a><header><a href="/" className="brand workspace-home" title="BriefReady overview"><b aria-hidden="true">B</b> BriefReady</a><span>Team TechChase</span></header><main id="main-content" tabIndex={-1}>
     <div ref={noticeBox} tabIndex={-1} className={'notice'+(failure?' notice-error':'')}>
+      {offline&&<div role="status">You may be offline. Keep this tab open until you can save.</div>}
       <div role={failure?'alert':'status'}>{notice}</div>
       {refresh&&<button type="button" disabled={busy} onClick={()=>void load()}>Load latest revision</button>}
+      {temporary&&<small>This demo uses temporary storage. Download your brief in Export before leaving.</small>}
     </div>
-    {ready && draft && <Progress draft={draft} current={step}
+    {ready && draft && <Progress draft={draft} current={step} open={openDecision} saving={busy}
       showGuide={!editing && !estimating && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Every great project<br/><em>starts with clarity.</em></h1><p>Transform conversations into actionable requirements, clear deliverables and confident decisions.</p></div>
@@ -183,11 +227,13 @@ function App(){
       setInput(current=>[current.trim(),transcript].filter(Boolean).join('\n').slice(0,12000));
       setIntakeMode('voice');document.getElementById('original')?.focus();
     }}/>
-    <details className="devnotes"><summary>Additional notes for the developer</summary><label>Describe note<textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label><small>Saved when you analyse the request.</small></details>
-    <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
+    <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form>
+    <SideNote text={note} change={setNote} busy={busy}>
+      {note.trim()&&<small>Saved when you analyse the request.</small>}
+    </SideNote></section>:
     <>{!estimating&&<a className="source-shortcut" href="#source-panel">{step==='Describe'?'Jump to your project features':'Jump to original request and project features'}</a>}
     <div className="workspace">
-    <article id="workspace-panel" aria-label={step} ref={panel} tabIndex={-1}>{editing?<form onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
+    <article id="workspace-panel" aria-label={step} ref={panel} tabIndex={-1}>{editing?<form data-unsaved={decisionChanged} onSubmit={e=>{e.preventDefault();void save('PATCH',{revision:draft.revision,field,text:value,confirmed,complete,not_applicable:na,row_id:active?.id})}}>
     <h2>Review decision</h2>{check&&<EvidenceLink check={check}/>}
     <label htmlFor="category">Field</label><select id="category" value={field} onChange={e=>{setField(e.target.value);setNa(false)}}>{[...draft.fields.map(f=>f.name),'Other'].map(x=><option key={x} value={x}>{fieldLabel(x)}</option>)}</select>
     <label htmlFor="decision">{na?"Why does this field not apply?":"Decision or correction"}</label><textarea id="decision" required value={value} maxLength={12000} onChange={e=>setValue(e.target.value)} rows={4}/>
@@ -217,6 +263,7 @@ function App(){
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
     step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction}
+      buffer={buffer} setBuffer={setBuffer} error={replyError} clearError={()=>setReplyError('')}
       requested={jump?.step==='Clarify'?jump:undefined}/>:step==='Requirements'?<>
     <Requirements draft={draft} busy={busy} edit={editor} open={openDecision} save={saveAction} design={openVisuals}/>
     <button className="primary continue-review" onClick={()=>navigate('Clarify')}>Clarify your idea →</button></>:
@@ -226,7 +273,7 @@ function App(){
     <DownloadBrief draft={draft} onExport={()=>setExportedVersion(version)}/>
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3 id={'copy-'+k}>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button aria-describedby={'copy-'+k} disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
       draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'),k==='brief')}>Copy</button></div>
-    <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}{!editing&&<Notes key={step} step={step} draft={draft} busy={busy} save={saveAction} navigate={navigate}/>}</article>
+    <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}{!noteInSidebar&&developerNotes}</article>
     <aside id="source-panel" aria-labelledby={estimating?'project-toggle':'source-title'} tabIndex={-1}>
       {estimating&&<button type="button" id="project-toggle" aria-controls="project-details" aria-expanded={showProject}
         onClick={()=>setShowProject(!showProject)}>Project details and notes</button>}
@@ -246,6 +293,7 @@ function App(){
         </form>)}
       {requestText!==draft.original&&<details><summary>View original request</summary><p style={{whiteSpace:'pre-wrap'}}>{draft.original}</p></details>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
+      {noteInSidebar&&developerNotes}
       {!['Review','Approve','Requirements'].includes(step)&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the cleaned request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
       <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setNote('');setRequestEdit(null);setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>

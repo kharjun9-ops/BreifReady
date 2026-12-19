@@ -482,3 +482,21 @@ Enter workspace opens the request box with one short fade and respects reduced m
 
 ## Feature-level expected results
 Review now lists the same editable criteria used for approval. Multiple feature choices can have separate results linked to one source. Only reviewed results enter the brief. The request cleaner merges equivalent standalone site requests while keeping urgency as a deadline to clarify. Landing entry uses the original PixelRift transition from 95d656a, superseding the short fade.
+
+## Local quality and reliability pass, 19 December 2026
+
+Codex assisted with English shorthand and synonym handling, free-text checks, conflicting scope and limit detection, and links from incomplete topics to their next action. Earlier placeholder answers can return to review without rewriting their evidence. The estimator uses illustrative catalogue version 1.2, prices distinct recognised choices, flags grouped work requiring a developer range and shows optional cost contributions. Customer budgets remain independent.
+
+Unsent Clarify replies and step notes survive navigation in the open tab. Interrupted draft reads can retry once. The client lets users check the latest revision before retrying a write manually. The local Compose configuration uses a named volume. The free Render configuration uses temporary storage and displays a warning. No public service or existing database was migrated.
+
+The local production build, 126 backend tests and 50 Edge tests passed, including the five synthetic business cases and the approved PDF walkthrough. The SQLite restart check used an isolated test database. Docker runtime verification and external usability trials remain open. See [workflow checks](docs/USABILITY.md), [verification details](docs/JUDGING.md#reproduce-and-present-the-evidence) and [roadmap](docs/ROADMAP.md).
+
+## Developer note placement
+
+The initial request, saved Describe view and Requirements view show an optional note on the left. On narrow screens it follows the main panel. Later steps retain the expandable collection of saved notes. The frontend build passed. Edge checks at 360 and 1360 pixels verified placement, independent notes after reload and both values in the exported brief. The keyboard and accessibility checks also passed.
+
+## Full design previews in the detailed PDF
+
+The workspace now renders each confirmed slide with the same artwork and CSS used in Design. The server verifies the revision and page count and creates labelled sheets. The browser embeds the layouts using pdf-lib without storing new images. Existing saved designs work after a fresh download. Standalone inspiration and the one-page summary remain available. This supersedes the earlier photo-only workspace export.
+
+Verification included the production build, 127 backend tests, browser comparisons of two Dark Elegance pages sharing the same campaign image, and an approved brief with an uploaded campaign. Poppler rendering confirmed the navigation, typography, custom button, crop and page order. The layouts are static, with device-dependent fonts. A direct API request without the workspace retains the reference-image fallback.

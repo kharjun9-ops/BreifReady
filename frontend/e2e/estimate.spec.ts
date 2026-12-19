@@ -126,13 +126,13 @@ test('feature choices immediately update the client summary and saved scope',asy
 test('mobile estimates separate unpriced work and allow a custom budget',async({page},info)=>{
   await page.setViewportSize({width:360,height:820});
   await page.goto('/workspace');
-  await page.getByLabel('Project request').fill('Build an online store website. Customers need a shopping cart.');
+  await page.getByLabel('Project request').fill('Build an online store website. Customers must be able to plan a custom route.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
   await expect(page.locator('.price-card')).toContainText('Rough estimate for part of your project');
   await expect(page.getByText('Suggested budget')).toHaveCount(0);
-  await expect(page.locator('.estimate-waiting')).toContainText('shopping cart');
-  await expect(page.locator('.estimate-included')).not.toContainText('shopping cart');
+  await expect(page.locator('.estimate-waiting')).toContainText('custom route');
+  await expect(page.locator('.estimate-included')).not.toContainText('custom route');
   await expect(page.getByRole('button',{name:'Continue to approval'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({path:info.outputPath('mobile-estimate.png'),fullPage:true});

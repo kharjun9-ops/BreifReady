@@ -69,6 +69,43 @@
 .devnotes textarea,.devnotes input {width:100%;margin:.5rem 0}
 .devnotes label,.devnotes details,.decisions small {display:block;margin-top:.65rem}
 .devnotes p {white-space:pre-wrap}
+.intake {align-content:center;row-gap:24px}
+.intake .intro p {margin-bottom:0}
+@media (min-width:761px) {
+  .intake .intro {align-self:end}
+  .intake > form {grid-column:2;grid-row:1 / 3}
+  .intake .side-note {align-self:start;max-width:26rem}
+}
+.side-note {
+  min-width:0;
+  border-left:3px solid #81a38e;
+  padding:12px 16px;
+  background:#edf1e9;
+}
+#project-details .side-note {margin:20px 0 10px}
+.side-note > label {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  margin:0;
+  font-size:.94rem;
+  color:#214d40;
+}
+.side-note label small {margin-left:auto;font-weight:400}
+.side-note textarea {
+  display:block;
+  border:0;
+  margin-top:6px;
+  padding:4px 0;
+  background:transparent;
+  line-height:1.45;
+}
+.side-note textarea::placeholder {color:#52665a}
+.side-note textarea:focus {background:var(--paper);padding-inline:8px}
+.side-note .row,.side-note details {margin-top:8px}
+.side-note summary {font-size:.88rem;color:#214d40}
+.side-note input {display:block;width:100%;margin-top:6px;font:inherit}
 .decisions ol {padding-left:1.4rem}
 .decisions li,.signoff>div {padding:.7rem 0;border-top:1px solid #dce6df}
 .decisions li label {display:flex;align-items:flex-start;gap:.6rem}

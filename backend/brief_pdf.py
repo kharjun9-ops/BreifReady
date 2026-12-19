@@ -166,6 +166,20 @@ def visual_reference_pages(handoff, images):
     return parts
 
 
+def design_sheets(slides):
+    """Reserve the final sheets for the browser's render of each approved page."""
+    for number, slide in enumerate(slides, 1):
+        if slide.get("upload"):
+            credit = "Client upload"
+        elif slide.get("artwork", "").startswith(("hotel-", "portfolio-")):
+            credit = "Unsplash"
+        else:
+            credit = "AI-generated inspiration"
+        yield PageBreak()
+        yield paragraph(f"Design {number} of {len(slides)}  ·  {shortened(slide['name'], 46)}", "head")
+        yield paragraph(f"{shortened(slide['theme'], 52)}  |  {credit}", "note")
+
+
 def footer(canvas, doc):
     canvas.setFillColor(GREEN)
     canvas.setFont("BriefBold", 10)
@@ -179,7 +193,7 @@ def footer(canvas, doc):
     canvas.drawRightString(A4[0]-48, 27, str(doc.page))
 
 
-def build_pdf(state, appendix, images):
+def build_pdf(state, appendix, images, *, layout_pages=0):
     approved = state["approval"]["current"]
     handoff = state["approval"]["latest"] if approved else state
     estimate = handoff.get("estimate")
@@ -201,6 +215,8 @@ def build_pdf(state, appendix, images):
         content.append(KeepTogether([paragraph("Estimate assumptions and breakdown", "head"), *detail[:4]]))
         content.extend(detail[4:])
         content.extend(visual_reference_pages(handoff, images))
+        if layout_pages:
+            content.extend(design_sheets(handoff["visuals"]["slides"]))
     output = BytesIO()
     doc = SimpleDocTemplate(output, pagesize=A4, leftMargin=48, rightMargin=48, topMargin=62,
                             bottomMargin=53, title=f"BriefReady | Revision {state['revision']}", author="BriefReady")

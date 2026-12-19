@@ -8,6 +8,7 @@
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
+    "pdf-lib": "1.17.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

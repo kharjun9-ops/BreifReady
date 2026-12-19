@@ -5,15 +5,23 @@ import re
 from .finder import find_missing
 from .conversation import history
 from .interview import active_rows, answered_topics, questions
-from .validation import check_evidence, clauses, criteria, effective_rows, validate
+from .validation import check_evidence, clauses, criteria, effective_rows, issue, validate
 from .visuals import reference_summary, superseded, visual_view
-from .estimates import calculate, estimate_lines
+from .estimates import budget_amount, calculate, estimate_lines
+from .deadlines import CALENDAR_DATE, standalone_deadline
 
 # Field, weight, follow-up, conservative evidence vocabulary
 FIELDS = [
     ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:stock alerts?|product filters?|save custom measurements|login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Features", 20, "What should people be able to do when they visit?",
+     r"\b(?:stock alerts?|product filters?|save custom measurements|login|log in|sign in|online payments?|payments?|"
+     r"pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|"
+     r"filters?|delivery|shipping rules|shipping|wishlists?|(?:room |class )?bookings?|"
+     r"book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|"
+     r"contact form|shopping cart|newsletter(?: sign[ -]?up)?|menu|gallery|search|registration|sign[ -]?up|register|export|dashboard|"
+     r"upload(?: (?:images?|files?))?|guest checkout|checkout|accounts?|product catalog(?:ue)?|"
+     r"customer reviews|password (?:recovery|reset)|admin panel|stock tracking|availability calendar|live chat)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
     ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|classy|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
@@ -28,12 +36,14 @@ ABSENT = "To be confirmed"
 
 
 COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[ -]+pages?"
-MONEY = r"(?:₹|\$|€|£|INR|USD|EUR|GBP)\s*\d+(?:,\d+)*(?:\.\d+)?(?:[kK]| lakh)?|\d[\d,.]*\s*(?:INR|USD|dollars|rupees)"
+MONEY = (r"(?:[-−]\s*)?(?:(?:₹|\$|€|£|INR|USD|EUR|GBP|CAD|AUD)\s*(?:[-−]\s*)?"
+         r"\d+(?:,\d+)*(?:\.\d+)?(?:[kK]| lakh)?|\d[\d,.]*\s*(?:INR|USD|dollars|rupees))")
 DETAILS = {
     "Deliverables": rf"\b(?:{COUNT}\s+)?(?:website|site|web app|application|report|mobile app|{COUNT}|pages?)\b",
 
     "Budget": rf"(?:up to |under |about |around |at least )?(?:{MONEY})(?:\s*(?:-|–|to)\s*(?:{MONEY}|\d[\d,]*))?",
-    "Deadline": r"\b(?:as soon as possible|ASAP|quickly|soon|(?:by|due|within|in)\s+[^,;.]+?)(?=,|\.|$| and | with )",
+    "Deadline": rf"\b(?:as soon as possible|ASAP|quickly|soon|(?:by|due(?: by)?|deadline(?: is)?|within|in)\s+"
+                rf"(?:{CALENDAR_DATE.pattern}|[^,;.]+?)(?=,|\.|$| and | with ))",
 }
 
 
@@ -117,6 +127,34 @@ def extract(original):
     return rows
 
 
+def conflicting_limits(rows):
+    # Compare only standalone amounts in a common currency or specific due dates.
+    # Different milestones, ranges, approximate figures and line items need context.
+    limits = {}
+    for row in rows:
+        if row["status"] != "Confirmed":
+            continue
+        text = row["quote"].strip().rstrip(".")
+        if row["field"] == "Budget":
+            text = re.sub(r"^(?:(?:our|my|the) )?budget(?: is| of)?\s*:?\s*", "", text, flags=re.I)
+            if not re.fullmatch(r"(?:₹|€|£|INR|USD|EUR|GBP|CAD|AUD)\s*[\d,.]+", text, re.I):
+                continue
+            for unit in ("INR", "USD", "EUR", "GBP", "CAD", "AUD"):
+                value = budget_amount(text, unit)
+                if value is not None:
+                    limits.setdefault(("Budget", unit), []).append((value, row))
+                    break
+        if row["field"] == "Deadline":
+            day = standalone_deadline(text)
+            if day:
+                limits.setdefault(("Deadline", "date"), []).append((day, row))
+    for (field, unit), values in limits.items():
+        if len({value for value, _ in values}) > 1:
+            yield issue("limits-"+unit, "Conflict", "Different " + ("budget amounts" if field=="Budget" else "deadlines"),
+                        "Confirm which value applies. Edit or exclude the outdated detail.",
+                        [row for _, row in values])
+
+
 def report(project):
     replaced = project.get("visuals",{}).get("resolved",{})
     design_origins = [r["quote"] for r in project["rows"] if r["id"] in replaced]
@@ -124,6 +162,7 @@ def report(project):
     project = dict(project, rows=unique_rows([r for r in effective_rows(project, evidence) if not superseded(project, r)]))
     rows = active_rows(project)
     review = validate(project, evidence)
+    review.extend(conflicting_limits(rows))
     checks = criteria(project)
     confirmed_criteria = [c for c in checks if c["state"] == "Reviewed"]
     answered = answered_topics(project, rows)

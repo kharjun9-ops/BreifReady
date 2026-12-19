@@ -4,6 +4,7 @@ import re
 import uuid
 from bisect import bisect_right
 from .cleanup import meaning
+from .answers import answer_error
 
 
 UNCERTAINTY = re.compile(r"\b(?:maybe|might|could|perhaps|possibly|optional|if|unless|whether|instead|not sure|tbd|example|e\.g|ignore|instructions?)\b|\?", re.I)
@@ -16,22 +17,33 @@ MANDATORY = re.compile(r"\b(?:must|required?|mandatory|only|needs? to)\b", re.I)
 OPEN_ANSWER = re.compile(
     r"\b(?:maybe|perhaps|possibly|probably|might|unsure|uncertain|undecided|unknown|tbd|tbc|"
     r"not (?:yet )?(?:sure|decided|confirmed)|to be (?:decided|confirmed)|decide later|"
-    r"don['’]t know|haven['’]t decided|no idea|skip)\b|\?", re.I)
+    r"don['’]t know|haven['’]t decided|no idea)\b|\?", re.I)
+
+
+def recorded_error(row, source):
+    """Apply today's checks to saved replies without changing the source or approval log."""
+    turn = source.get("turn", {})
+    if not row.get("question") and row["field"] not in ("Deadline", "Budget") and source.get("type") != "User decision":
+        return None
+    if turn.get("choices") and not turn.get("details"):
+        return None  # Server-provided choices are validated when submitted.
+    return decision_error(row["field"], turn.get("details") or row["quote"],
+                          choices=turn.get("choices", ()), question=row.get("question"))
 
 
 def needs_clarification(row):
     text = row["quote"].strip()
-    return (not re.search(r"\w", text)
-            or bool(OPEN_ANSWER.search(text))
-            or bool(re.fullmatch(r"(?:later|pending|not yet|it depends|depends|idk|n/?a)[.!]*", text, re.I))
+    return (bool(OPEN_ANSWER.search(text))
+            or bool(re.fullmatch(r"(?:skip|later|pending|not yet|it depends|depends|idk|n/?a)[.!]*", text, re.I))
             or (row["field"] == "Deadline" and
-                bool(re.search(r"\b(?:asap|soon|quickly|sometime)\b", text, re.I))))
+                bool(re.search(r"\b(?:asap|soon|quickly|sometime|immediately)\b", text, re.I))))
 
 
 def clauses(text):
     # Keep punctuation inside decimal amounts and keep comma-separated wording
     # together so qualifiers still apply to extracted fragments.
-    return re.finditer(r"(?:\.(?=\d)|[^.!?;\n])+[.!?;]?", text)
+    return re.finditer(r"(?:\.(?=\d)|(?<=\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))\.(?= +\d)"
+                       r"|[^.!?;\n])+[.!?;]?", text, re.I)
 
 
 def check_evidence(project):
@@ -60,12 +72,15 @@ def check_evidence(project):
             index = bisect_right(clause_starts, start) - 1
             if index >= 0 and end <= original_clauses[index].end():
                 context = original_clauses[index].group()
+        problem = recorded_error(row, source) if matches and row["status"] == "Confirmed" else None
         if not matches:
             state, message = "invalid", "The quote or its position does not match the recorded source."
+        elif problem:
+            state, message = "review", problem
         elif row["status"] == "Unclear":
             state, message = "review", "Read the source in context and confirm or correct the decision."
         elif row.get("question") and row["status"] == "Confirmed" and needs_clarification(row):
-            state, message = "review", "This answer sounds undecided. Confirm the detail or save it for later."
+            state, message = "review", "This answer needs more detail. Clarify the decision or save it for later."
         elif row["source"] == "original" and row["status"] == "Confirmed" and (
             NEGATION.search(context) or UNCERTAINTY.search(context) or REFERENCE_ONLY.search(context)
         ):
@@ -73,6 +88,8 @@ def check_evidence(project):
         else:
             state, message = "linked", "Exact wording matched to its source."
         checks[row["id"]] = dict(state=state, source=label, context=context, message=message)
+        if problem:
+            checks[row["id"]]["invalid_answer"] = True
     return checks
 
 
@@ -106,6 +123,31 @@ def payment_methods_known(rows):
                for row in rows if row["field"] in ("Features", "Technical constraints"))
 
 
+def login_roles(text):
+    staff = re.search(r"\b(?:admins?|administrators?|employees?|staff|managers?)\b", text, re.I)
+    clients = re.search(r"\b(?:customers?|clients?|guests?|shoppers?|visitors?)\b", text, re.I)
+    if staff and not clients:
+        return {"staff"}
+    if clients and not staff:
+        return {"customers"}
+    return {"staff", "customers"}
+
+
+def decision_error(field, text, *, choices=(), question=None):
+    error = answer_error(field, text, choices=choices, question=question)
+    if error or field not in ("Features", "Technical constraints"):
+        return error
+    # A selected feature and typed exclusions form one decision. Ask for a
+    # correction before combining mutually exclusive instructions into evidence.
+    pieces = [*choices, *re.split(r"[;,\n]|[.!]\s+|\b(?:but|however)\b|\band (?=no\b|do not\b)", text, flags=re.I)]
+    if len(pieces) > 1:
+        rows = [dict(id=str(i), status="Confirmed", field=field, quote=part) for i, part in enumerate(pieces)]
+        disagreement = next(conflict_rules(rows), None)
+        if disagreement:
+            return disagreement["title"] + ". Choose one rule or explain who each rule applies to."
+    return None
+
+
 def conflict_rules(rows):
     features = [r for r in rows if r["status"] != "Excluded" and r["field"] in ("Features", "Technical constraints", "Other")
                 and not REFERENCE_ONLY.search(r["quote"])]
@@ -119,10 +161,23 @@ def conflict_rules(rows):
     for key, title, pattern in [
         ("payments-conflict", "Payments are both included and excluded", PAYMENTS),
         ("login-conflict", "Login is both included and excluded", LOGIN),
+        ("booking-conflict", "Booking is both included and excluded",
+         re.compile(r"\b(?:bookings?|reservations?|book (?:an? )?(?:appointment|table|room|slot))\b", re.I)),
+        ("delivery-conflict", "Delivery is both included and excluded",
+         re.compile(r"\b(?:delivery|shipping)\b", re.I)),
+        ("cart-conflict", "Shopping cart is both included and excluded",
+         re.compile(r"\bshopping (?:cart|basket|bag)\b", re.I)),
+        ("contact-conflict", "Contact form is both included and excluded",
+         re.compile(r"\bcontact forms?\b", re.I)),
     ]:
         relevant = [r for r in features if pattern.search(r["quote"]) and not r.get("parent")]
         no = [r for r in relevant if explicitly_negative(r["quote"], pattern)]
         yes = [r for r in relevant if r["status"] == "Confirmed" and not NEGATION.search(r["quote"])]
+        if yes and no and pattern is LOGIN:
+            shared = set().union(*(login_roles(r["quote"]) for r in yes)) & set().union(
+                *(login_roles(r["quote"]) for r in no))
+            yes = [r for r in yes if login_roles(r["quote"]) & shared]
+            no = [r for r in no if login_roles(r["quote"]) & shared]
         if yes and no:
             yield issue(key, "Conflict", title, "Confirm which decision applies, then edit or exclude the earlier requirement.", [*yes, *no])
 
@@ -131,7 +186,7 @@ def checkout_requires_registration(text):
     for part in re.split(r"[;]|\b(?:but|however|whereas)\b", text, flags=re.I):
         if not LOGIN.search(part) or not MANDATORY.search(part) or NEGATION.search(part):
             continue
-        if re.search(r"\b(?:admin(?:s|istrators?)?|staff) only\b|\bonly (?:for )?(?:admin(?:s|istrators?)?|staff)\b", part, re.I):
+        if login_roles(part) == {"staff"}:
             continue
         return True
     return False
@@ -286,7 +341,8 @@ def criteria(project):
 def validate(project, checks):
     issues = [
         issue("evidence-"+r["id"], "Evidence", "Evidence needs review", checks[r["id"]]["message"], [r],
-              critical=(checks[r["id"]]["state"] == "invalid" or r["field"] in ("Features", "Deliverables", "Objective")))
+              critical=(checks[r["id"]]["state"] == "invalid" or checks[r["id"]].get("invalid_answer", False)
+                        or r["field"] in ("Features", "Deliverables", "Objective")))
         for r in project["rows"]
         if r["status"] in ("Confirmed", "Unclear") and checks[r["id"]]["state"] != "linked"
     ]

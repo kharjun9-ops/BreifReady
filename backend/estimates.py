@@ -1,5 +1,5 @@
 """Deterministic planning estimates for evidence-backed scope."""
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import re
 from typing import Annotated, Literal, get_args
@@ -7,9 +7,11 @@ from typing import Annotated, Literal, get_args
 from pydantic import BaseModel, Field, model_validator
 
 from .conversation import record
+from .answers import AMOUNT
+from .deadlines import requested_date
 from .validation import add_source, scope_signature
 
-MODEL = "1.1"
+MODEL = "1.2"
 DEC = Decimal
 Hours = Annotated[Decimal, Field(ge=0, le=100_000, max_digits=8, decimal_places=2)]
 Money = Annotated[Decimal, Field(ge=0, le=1_000_000_000, max_digits=12, decimal_places=2)]
@@ -25,19 +27,40 @@ MULTIPLIERS = {"simple": DEC("0.75"), "standard": DEC("1"), "complex": DEC("1.5"
 CATALOGUE = [
     (r"\bwishlist\b", "Wishlist", 4, 8),
     (r"\b(?:size|outfit) recommendations\b", "Product recommendations", 8, 16),
-    (r"\bcustomer reviews\b", "Customer reviews", 5, 10),
-    (r"\b(?:web\s*site|web app)\b", "Website shell", 8, 14),
+    (r"\b(?:customer reviews|guest reviews|testimonials)\b", "Reviews", 5, 10),
+    (r"\b(?:web\s*site|web app|landing page)\b", "Website shell", 8, 14),
+    (r"\bshopping (?:cart|basket|bag)\b", "Shopping cart", 6, 12),
+    (r"\b(?:stock tracking|inventory management)\b", "Inventory", 8, 16),
+    (r"\b(?:back.in.stock|stock) (?:alerts?|notifications?)\b", "Stock alerts", 4, 8),
+    (r"\b(?:admin panel|product management)\b", "Administration", 10, 20),
+    (r"\bshipping rules\b", "Shipping rules", 5, 10),
+    (r"\b(?:product filters?|size guide)\b", "Product selection", 4, 8),
+    (r"\bsave custom measurements\b", "Saved measurements", 5, 10),
+    (r"\b(?:newsletter|mailing list)\b", "Newsletter registration", 3, 6),
+    (r"\b(?:gallery|case study pages)\b", "Gallery or case studies", 4, 8),
+    (r"\b(?:availability calendar|room availability)\b", "Availability", 6, 12),
+    (r"\b(?:rescheduling|online cancellations)\b", "Booking changes", 4, 8),
+    (r"\b(?:appointment reminders|notifications)\b", "Notifications", 4, 8),
+    (r"\b(?:menu|price list|today's specials)\b", "Menu or price list", 4, 8),
+    (r"\b(?:dietary and allergen labels|opening hours and directions)\b", "Visitor information", 2, 5),
+    (r"\b(?:donation form|application form|guest enquiries|custom cake requests)\b", "Request form", 5, 10),
+    (r"\b(?:donation history|donation acknowledgements|campaign progress indicators|campaign updates)\b", "Campaign tools", 5, 10),
+    (r"\b(?:online ordering|pickup orders)\b", "Order placement", 10, 18),
+    (r"\bdoctor directory\b", "Directory", 6, 12),
+    (r"^(?:(?:home|about|services|contact|returns policy) page|products|collections|contact|location|"
+     r"opening hours|rooms|amenities|departments|doctors|admissions|courses|work|about|services|"
+     r"campaigns|how to donate|custom cakes|visit us)[.]?$", "Content page", 2, 4),
     (r"\b(?:password recovery|password reset)\b", "Password recovery", 4, 8),
-    (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),
+    (r"\b(?:login|log in|sign[ -]?in|registration|(?<!newsletter )sign[ -]?up)\b", "Account access", 6, 12),
     (r"\b(?:online payments?|pay online|payment gateway|accept payments?)\b", "Online payments", 12, 24),
-    (r"\b(?:booking|book an? (?:appointment|slot))\b", "Booking", 10, 20),
+    (r"\b(?:bookings?|(?:table |room )?reservations?|appointment requests?|book (?:an? )?(?:appointment|slot|table|room))\b", "Booking", 10, 20),
     (r"\bcontact form\b", "Contact form", 3, 6),
     (r"\blive chat\b", "Live chat", 4, 8),
     (r"\bsearch\b", "Search", 5, 10),
     (r"\bdashboard\b", "Dashboard", 8, 18),
     (r"\b(?:file uploads?|upload (?:files|images))\b", "File uploads", 6, 12),
     (r"\b(?:PDF export|export (?:report|CSV|PDF))\b", "Export", 5, 10),
-    (r"\b(?:product catalogue|product catalog)\b", "Product catalogue", 8, 16),
+    (r"\b(?:product|cake) catalog(?:ue)?\b", "Product catalogue", 8, 16),
 ]
 EXCLUDED_WORDING = re.compile(r"\b(?:no|without|exclude[ds]?|never|out of scope|not required|not needed)\b", re.I)
 
@@ -127,7 +150,7 @@ def budget_amount(text, currency):
     # '$' alone is ambiguous. Require an explicit currency code for dollar currencies.
     if token.get(unit, unit.upper()) != currency or re.search(r"\b(?:lakh|crore|million|thousand|about|around|approx(?:imately)?|between|at least)\b|\d\s*[kKmM]\b", text, re.I):
         return None
-    if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?", amount):
+    if not re.fullmatch(AMOUNT, amount):
         return None
     return DEC(amount.replace(",", ""))
 
@@ -187,26 +210,6 @@ def save_budget(project, state, edit):
     return record(project, None, "Budget", text, None, None, "Customer budget")["source"]
 
 
-def requested_date(text):
-    months = ("January|February|March|April|May|June|July|August|September|October|November|December"
-              "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec")
-    forms = [(r"\b\d{4}-\d{2}-\d{2}\b", "%Y-%m-%d"),
-             (rf"\b\d{{1,2}} (?:{months}) \d{{4}}\b", "%d %B %Y")]
-    if re.search(r"\b(?:between|after|around|before or after)\b", text, re.I):
-        return None
-    dates = []
-    for pattern, fmt in forms:
-        for part in re.findall(pattern, text, re.I):
-            try:
-                dates.append(datetime.strptime(part, fmt).date())
-            except ValueError:
-                try:
-                    dates.append(datetime.strptime(part, fmt.replace("%B", "%b")).date())
-                except ValueError:
-                    return None
-    return dates[0] if len(dates) == 1 else None
-
-
 def rounded(bounds, step):
     if bounds is None:
         return None
@@ -218,20 +221,31 @@ def item_estimate(row, saved, choices=()):
     settings = saved if saved.get("basis") == scope_signature(row) else {}
     complexity = settings.get("complexity", "standard")
     override = HoursRange.model_validate(settings["hours"]) if settings.get("hours") is not None else None
-    matches = [] if EXCLUDED_WORDING.search(row["quote"]) else [
-        (label, low, high) for pattern, label, low, high in CATALOGUE if re.search(pattern, row["quote"], re.I)
-    ]
+    # Only sum distinct recorded selections. A partial match must never
+    # silently price an entire group, and two pages may use the same baseline.
+    parts = choices or [row["quote"]]
+    has_details = bool(choices and ", ".join(choices) != row["quote"])
+    matches = []
+    for part in parts:
+        candidates = [] if EXCLUDED_WORDING.search(part) else [
+            (label, low, high) for pattern, label, low, high in CATALOGUE if re.search(pattern, part, re.I)
+        ]
+        if len(candidates) != 1:
+            break
+        matches.append(candidates[0])
     bounds = None
     if override:
         source = "Custom range"
         bounds = (override.low, override.high)
-    elif len(matches) == 1 or (len(matches) > 1 and len(matches) == len(choices)):
+    elif has_details:
+        source = "Additional details need review. Set a combined effort range."
+    elif len(matches) == len(parts):
         # A recorded multi-select consists of distinct features. Free text may
         # describe overlapping work, so still require a combined range for it.
         scale = MULTIPLIERS[complexity]
         source = " + ".join(label for label, _, _ in matches) + " baseline"
         bounds = (sum(low for _, low, _ in matches) * scale, sum(high for _, _, high in matches) * scale)
-    elif len(matches) > 1:
+    elif len(candidates) > 1:
         source = "Multiple capabilities. Set one combined range or split the requirement."
     else:
         source = "No catalogue match. Add an effort range."
@@ -306,7 +320,7 @@ def calculate(project, findings, blockers):
     answers = {s["id"]: s["turn"] for s in project.get("sources", []) if s.get("turn")}
     for row in rows:
         answer = answers.get(row.get("source"), {})
-        choices = answer.get("choices", []) if row["field"] == "Features" and not answer.get("details") else []
+        choices = answer.get("choices", []) if answer.get("question", {}).get("mode") == "multi" else []
         item, bounds = item_estimate(row, stored.get("items", {}).get(row["id"], {}), choices)
         breakdown.append(item)
         if bounds is None:

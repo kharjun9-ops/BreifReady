@@ -14,7 +14,7 @@ MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 WINDOW = 60
 LIMITS = {"create": 60, "export": 30, "upload": 24, "assist": 12, "write": 240}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+       "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
 

@@ -10,15 +10,17 @@ from time import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from .cleanup import normalize
+from .answers import placeholder
 from .domain import FIELDS, extract, report
 from .finder import PREFERENCES as FINDER_PREFERENCES
 from . import provider
 from .interview import apply_action
 from .followups import reconcile
-from .validation import add_source, check_evidence, effective_rows
+from .validation import add_source, check_evidence, decision_error, effective_rows
 from . import visuals
 from .estimates import BudgetEdit, EstimateEdit, save_assumptions, save_budget
 from .guards import WorkspaceGuard, public_origin, uses_https
@@ -29,6 +31,14 @@ DB = Path(os.getenv("BRIEFREADY_DB", ".local/briefready.sqlite3"))
 SESSION_SECONDS = 30 * 24 * 60 * 60
 _initialized = None
 _schema_lock = Lock()
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def unavailable_storage(request: Request, error: sqlite3.OperationalError):
+    # Do not leak database paths, or tell the client to replay a write blindly.
+    return JSONResponse(status_code=503, content={
+        "detail": "Storage is temporarily unavailable. Keep this tab open and check the latest revision before retrying."
+    })
 
 
 def initialize(db, path):
@@ -134,7 +144,8 @@ def resume(request: Request):
 
 @app.get("/api/provider")
 def provider_status():
-    return {"enabled": provider.available(), "host": provider.host()}
+    return {"enabled": provider.available(), "host": provider.host(),
+            "temporary_storage": DB.is_relative_to("/tmp") or os.getenv("BRIEFREADY_TEMPORARY_STORAGE") == "1"}
 
 
 @app.post("/api/assist")
@@ -165,8 +176,8 @@ def assist(request: Request, revision: int):
 
 @app.post("/api/draft", status_code=201)
 def create(body: Intake, request: Request, response: Response):
-    if not body.original.strip():
-        raise HTTPException(422, "Enter a project request.")
+    if placeholder(body.original):
+        raise HTTPException(422, "Tell us what you want built, for example “a website for my bakery”.")
     owner = secrets.token_urlsafe(32)
     cleaned = normalize(body.original)
     project = dict(original=body.original, cleaned=cleaned, input_mode=body.input_mode, rows=extract(cleaned),
@@ -195,8 +206,8 @@ class RequestEdit(BaseModel):
 
 @app.patch("/api/request")
 def edit_request(body: RequestEdit, request: Request):
-    if not body.text.strip():
-        raise HTTPException(422, "Enter a request.")
+    if placeholder(body.text):
+        raise HTTPException(422, "Describe the project you need before saving.")
     with connection() as db:
         owner, project = at_revision(db, request, body.revision)
         before = report(project)
@@ -237,6 +248,10 @@ def edit_request(body: RequestEdit, request: Request):
 def edit(body: Edit, request: Request):
     if body.field not in [f[0] for f in FIELDS]+["Other"] or not body.text.strip():
         raise HTTPException(422, "Enter a decision and select a valid field.")
+    if body.confirmed and not body.not_applicable:
+        error = decision_error(body.field, body.text.strip())
+        if error:
+            raise HTTPException(422, error)
     with connection() as db:
         owner, project = at_revision(db, request, body.revision)
         before = report(project)
@@ -401,7 +416,7 @@ def review_scope(body: ReviewAction, request: Request):
             persist(db, owner, project, body.revision)
             return report(project)
         text = body.text.strip()
-        if not text or text.lower().strip(".!? ") in ("tbd", "not sure", "unsure", "decide later", "to be confirmed", "pending", "unknown"):
+        if placeholder(text) or text.lower().strip(".!? ") in ("tbd", "not sure", "unsure", "decide later", "to be confirmed", "pending", "unknown"):
             raise HTTPException(422, "Enter the agreed decision before saving.")
         if body.kind == "dependency":
             dependency = next((i for i in state["validation"] if i["id"]==body.key and i["decision"]), None)
@@ -443,7 +458,7 @@ def change_estimate(body: EstimateEdit, request: Request):
 
 
 @app.get("/api/brief.pdf")
-def export_brief(request: Request, revision: int, appendix: bool = True):
+def export_brief(request: Request, revision: int, appendix: bool = True, layout_pages: int = 0):
     from .brief_pdf import REFS, build_pdf
 
     images = []
@@ -455,9 +470,14 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
         state = report(project)
         handoff = state["approval"]["latest"] if state["approval"]["current"] else state
         direction = handoff.get("visuals", {})
+        slides = direction.get("slides", []) if appendix and direction.get("approved") else []
+        if layout_pages and layout_pages != len(slides):
+            raise HTTPException(409, "The saved design changed. Reload before downloading the PDF.")
         if appendix and direction.get("approved"):
             seen = set()
-            for slide in direction.get("slides", []):
+            # The workspace draws complete page compositions on the labelled
+            # sheets. Direct API clients can still request the reference photos.
+            for slide in ([] if layout_pages else slides):
                 artwork = slide.get("artwork")
                 if slide.get("upload"):
                     continue  # Owner-scoped uploads are included below.
@@ -473,15 +493,19 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
                     path = REFS / (key + ".png")
                     if path.is_file():
                         images.append((label + " | " + visuals.OWN_ASSETS, path.read_bytes()))
+            campaign_uploads = {s.get("upload") for s in slides} if layout_pages else set()
             for key in direction["uploads"]:
+                if key in campaign_uploads:
+                    continue
                 row = db.execute("SELECT label,image FROM reference_uploads WHERE owner=? AND id=?",
                                  (owner, key)).fetchone()
                 if row:
                     images.append((row[0] + " | Client upload", row[1]))
-    output = build_pdf(state, appendix, images)
+    output = build_pdf(state, appendix, images, layout_pages=layout_pages)
     designation = "approved" if state["approval"]["current"] else "draft"
     return Response(output, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="BriefReady-{designation}-r{revision}.pdf"',
+        "X-BriefReady-Layouts": str(layout_pages),
         "X-Content-Type-Options": "nosniff",
     })
 

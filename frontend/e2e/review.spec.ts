@@ -82,9 +82,19 @@ test('resolve conflict, review criteria, approve and return to draft after an ed
   await page.getByRole('button',{name:'Add decision',exact:true}).click();
   await page.getByLabel('Field',{exact:true}).selectOption('Budget');
   await page.getByLabel('Decision or correction').fill('₹40,000');
+  let release!:()=>void;
+  const saving=new Promise<void>(resolve=>{release=resolve});
+  await page.route('**/api/draft',async route=>{
+    if(route.request().method()==='PATCH')await saving;
+    await route.continue();
+  });
   await page.getByRole('button',{name:'Save decision'}).click();
+  try{
+    await expect(page.getByRole('button',{name:'Export',exact:true})).toBeDisabled();
+  }finally{release()}
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Draft brief'})).toBeVisible();
+  await expect(page.locator('pre').first()).toContainText('₹40,000');
   for(const name of ['Approve','Export']){
     await expect(page.getByRole('button',{name,exact:true})).not.toHaveAccessibleDescription('Complete');
   }

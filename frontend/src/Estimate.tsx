@@ -236,6 +236,16 @@ function ClientEstimate({draft,busy,toggle,navigate,saveBudget}:BudgetProps & Pi
     {!!included.length&&<div className="estimate-included">
       <h3>{hasNumbers?'What’s included':'Your confirmed work'}</h3>
       <ScopeList items={included}/>
+      {preview.cost&&<details className="cost-details">
+        <summary>See costs by item</summary>
+        <p>Highest estimated cost first. Each range includes the testing allowance.
+          {preview.sample?' Based on a sample rate of ₹500 per hour.':''}</p>
+        <ul>{[...included].sort((a,b)=>(preview.items[b.id].cost?.high??0)-(preview.items[a.id].cost?.high??0))
+          .map(item=><li key={item.id}><span>{item.text}</span>
+            <b>{priceRange(preview.items[item.id],assumptions.currency)}</b></li>)}</ul>
+        {(Number(assumptions.shared_setup.high)>0||Number(assumptions.external_charges)>0)&&
+          <small>Shared setup and external charges are added once to the total.</small>}
+      </details>}
     </div>}
     {!!waiting.length&&<div className="estimate-waiting">
       <h3>{hasNumbers?'Not yet included in the price':'Waiting for a price'}</h3>
@@ -266,6 +276,11 @@ export function Estimates({draft,busy,onPriority,save,saveBudget,toggle,navigate
   const [assumptions,setAssumptions]=useState(estimate.assumptions);
   // Scope edits can add or remove rows while rate and effort edits are still unsaved.
   const [edits,setEdits]=useState<Record<string,ItemInput>>({});
+  const changed=JSON.stringify(assumptions)!==JSON.stringify(estimate.assumptions) ||
+    estimate.items.some(item=>{
+      const edit=edits[item.id];
+      return edit&&(edit.complexity!==item.complexity || JSON.stringify(edit.hours)!==JSON.stringify(item.override));
+    });
   function inputFor(item:Effort):ItemInput{
     return edits[item.id]??{key:item.id,complexity:item.complexity,hours:item.override};
   }
@@ -308,7 +323,7 @@ export function Estimates({draft,busy,onPriority,save,saveBudget,toggle,navigate
       <small>Budget comparisons use an amount in the estimate currency. Deadline comparisons use a full date and a project start date.</small>
     </section>
     <Priorities rows={draft.rows} busy={busy} onPriority={onPriority}/>
-    <form onSubmit={event=>{event.preventDefault();void submit()}}>
+    <form data-unsaved={changed} onSubmit={event=>{event.preventDefault();void submit()}}>
       <fieldset className="estimate-fields" disabled={busy}>
         <legend>Editable assumptions</legend>
         <div className="estimate-grid">
@@ -371,13 +386,24 @@ export function DownloadBrief({draft,onExport}:{draft:Draft;onExport:()=>void}){
     setBusy(true);
     setNotice('');
     try{
-      const response=await fetch('/api/brief.pdf?revision='+draft.revision+'&appendix='+appendix);
+      const direction=draft.approval.current?draft.approval.latest?.visuals:draft.visuals;
+      const slides=appendix&&direction?.approved?direction.slides??[]:[];
+      const query=new URLSearchParams({revision:String(draft.revision),appendix:String(appendix)});
+      if(slides.length)query.set('layout_pages',String(slides.length));
+      const response=await fetch('/api/brief.pdf?'+query);
       if(!response.ok){
         const error=await response.json().catch(()=>({}));
         throw Error(typeof error.detail==='string'?error.detail:'Could not prepare the PDF. Try again.');
       }
-      const blob=await response.blob();
+      let blob=await response.blob();
       if(blob.type!=='application/pdf')throw Error('The server did not return a PDF.');
+      if(slides.length){
+        if(Number(response.headers.get('X-BriefReady-Layouts'))!==slides.length)
+          throw Error('Reload the workspace to export the saved page designs.');
+        const {addDesigns}=await import('./designPdf');
+        blob=await addDesigns(blob,draft.directions,slides,
+          page=>setNotice('Preparing design '+page+' of '+slides.length+'…'));
+      }
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=url;
@@ -394,9 +420,9 @@ export function DownloadBrief({draft,onExport}:{draft:Draft;onExport:()=>void}){
   return <section className="pdf-export"><h3>PDF export</h3>
     <div className="actions">
       <button type="button" className="primary" disabled={busy} onClick={()=>void download()}>{busy?'Preparing PDF…':'Download PDF'}</button>
-      <label><input type="checkbox" checked={appendix} onChange={event=>setAppendix(event.target.checked)}/> Include detailed appendix</label>
+      <label><input type="checkbox" disabled={busy} checked={appendix} onChange={event=>setAppendix(event.target.checked)}/> Include detailed appendix</label>
     </div>
-    <small>{appendix?'Executive summary, full brief, estimate details and any approved design references.':'One-page executive summary.'}</small>
+    <small>{appendix?'Executive summary, full brief, estimate details and confirmed page designs and references.':'One-page executive summary.'}</small>
     {notice&&<p role="status">{notice}</p>}
   </section>;
 }

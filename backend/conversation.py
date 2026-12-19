@@ -4,7 +4,7 @@ import uuid
 
 from .followups import FOLLOW_UPS
 from .context import DOMAINS
-from .validation import add_source
+from .validation import add_source, decision_error
 
 UNDECIDED = re.compile(
     r"(?:(?:i(?:['’]m| am) )?(?:not sure|unsure|undecided)|skip|decide later|i don['’]t know|"
@@ -175,6 +175,10 @@ def reply(project, action, state):
         raise ValueError("Choose a listed answer or enter your own wording.")
     if not choices and not text:
         raise ValueError("Enter or select an answer.")
+    if text and (choices or q["mode"] != "yesno"):
+        error = decision_error(field, text, choices=choices, question=key)
+        if error:
+            raise ValueError(error)
     # A business name alone supplies context, not a booking decision.
     if key == "booking-kind" and not q["options"] and any(
         re.fullmatch(r"(?:an? |my |our )?(?:" + pattern + r")(?: website)?[.!]?", text, re.I)

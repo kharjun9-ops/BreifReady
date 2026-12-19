@@ -139,6 +139,33 @@ def test_confirmed_theme_and_pdf(client):
     assert any("AI-generated inspiration" in p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)
 
 
+def test_pdf_design_sheets_follow_saved_revision_and_keep_repeated_artwork(client):
+    from pypdf import PdfReader
+    state = start(client, "Create a clothing website.")
+    slide = dict(name="Home", theme="Dark Elegance", artwork="fashion-2", font="Georgia",
+                 icons=True, icon="Heart", size=16, background="#191510", accent="#e6bd73", ink="#f7efe1",
+                 composition="Masthead", photo=8)
+    slides = [slide, dict(slide, name="Shop & discover", navigation="Compact")]
+    state = save(client, state, slides=slides)
+    def sheets(revision, count, appendix=True):
+        return client.get("/api/brief.pdf", params=dict(revision=revision, layout_pages=count, appendix=appendix))
+
+    assert sheets(state["revision"], 2).status_code == 409
+    state = save(client, state, slides=slides, confirm=True)
+    revision = state["revision"]
+    assert sheets(revision - 1, 2).status_code == 409
+    assert sheets(revision, 1).status_code == 409
+    assert sheets(revision, 2, False).status_code == 409
+    assert len(PdfReader(BytesIO(sheets(revision, 0, False).content)).pages) == 1
+    response = sheets(revision, 2)
+    assert response.headers["X-BriefReady-Layouts"] == "2"
+    pages = PdfReader(BytesIO(response.content)).pages
+    for i, (page, saved) in enumerate(zip(pages[-2:], slides), 1):
+        text = page.extract_text()
+        assert f"Design {i} of 2" in text and saved["name"] in text and saved["theme"] in text
+    assert all(not page.images for page in pages)
+
+
 @pytest.mark.parametrize("topic,key,action", [
     ("modern clothing", "fashion", "Shop the collection"),
     ("Italian restaurant", "restaurant", "Book a table"),

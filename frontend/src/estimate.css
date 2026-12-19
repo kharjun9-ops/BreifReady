@@ -123,6 +123,13 @@
 .estimate-waiting {border-left:3px solid #a57437; padding:4px 14px; color:#68400d}
 .estimate-waiting li::before {border:none; width:6px; height:6px; background:currentColor; top:10px; border-radius:50%}
 .estimate-workspace summary {min-height:44px; color:#215440}
+.cost-details { margin-top:8px }
+.cost-details summary { padding-block:10px }
+.cost-details p { font-size:.92rem; color:#475f53; margin:0 0 6px }
+.cost-details ul { margin:0; padding:0; list-style:none }
+.cost-details li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; padding:12px 0; border-top:1px solid #d6dfd4 }
+.cost-details li span { flex:1 1 210px }
+.cost-details li b { font-variant-numeric:tabular-nums; color:#184b3a }
 .optional-work {margin-right:auto}
 .optional-work[open] {width:100%}
 .feature-options {border:0; margin:0; padding:0; min-width:0}

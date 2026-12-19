@@ -21,6 +21,15 @@
 .score-toggle[aria-expanded=true] span { transform: rotate(180deg); }
 #score-details { margin: 12px 0 18px; padding: 1px 18px 10px; background: #fffefa; }
 #score-details small { display: inline; margin-left: 6px; }
+#score-details .line>div { flex:1; min-width:0; overflow-wrap:anywhere }
+#score-details .line b { min-width:5rem; text-align:right; font-variant-numeric:tabular-nums }
+.score-reason { color:#475f53; font-size:.91rem; margin-top:3px; text-wrap:pretty }
+#score-details .link { min-height:44px }
+@media(max-width:600px) {
+  #score-details .line {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:start}
+  #score-details .line b {grid-area:1/2}
+  #score-details .link {grid-column:1/-1;justify-self:start;padding-inline:0}
+}
 .steps { display: block; margin: 18px 0 0; padding-bottom: 12px; }
 .steps ol {
   display: grid;

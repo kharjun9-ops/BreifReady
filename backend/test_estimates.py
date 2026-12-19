@@ -231,7 +231,7 @@ def test_confirm_partial_budget_after_interview_keeps_terms_and_reopens_approval
 
 
 def test_incomplete_costs_and_ambiguous_or_foreign_budgets_are_never_guessed(client):
-    state = create(client, "Create a website. Customers need a shopping cart. Our budget is USD 500.")
+    state = create(client, "Create a website. Customers must be able to plan a custom route. Our budget is USD 500.")
     plan = state["estimate"]["preview"]["budget"]
     assert plan["currency"] == "USD" and plan["amount"] == "500"
     assert plan["fit"] is None and plan["suggested"] is None

@@ -6,7 +6,7 @@ import './grill.css';
 
 export type Question = {
   id:string; field:string; prompt:string; mode:string; options:string[];
-  target:string|null; deferred?:string|null; topic?:string;
+  target:string|null; deferred?:string|null; topic?:string; parent?:string|null;
 };
 export type Turn = {
   id:string; question:Question; kind:'answer'|'defer'|'finish-field'; answer:string;
@@ -15,9 +15,12 @@ export type Turn = {
 };
 type Props = {
   draft:Draft; busy:boolean; requested?:{question:string;revision:number};
+  buffer:ReplyBuffer; setBuffer:React.Dispatch<React.SetStateAction<ReplyBuffer>>;
+  error:string; clearError:()=>void;
   save:(kind:string,key:string,text?:string,choices?:string[],mode?:'text'|'voice')=>Promise<boolean>;
 };
-type Input = {id:string; choices:string[]; details:string; voice:boolean};
+type Input = {choices:string[]; details:string; voice:boolean};
+export type ReplyBuffer = {editing?:string; replies:Record<string,Input>};
 
 function History({turns,disabled,edit}:{turns:Turn[];disabled:boolean;edit:(turn:Turn)=>void}){
   const [all,setAll]=useState(false);
@@ -53,18 +56,17 @@ function History({turns,disabled,edit}:{turns:Turn[];disabled:boolean;edit:(turn
   </div>;
 }
 
-export function Grill({draft,busy,save,requested}:Props){
+export function Grill({draft,busy,save,requested,buffer,setBuffer,error,clearError}:Props){
   // Opening a deferred decision previews it without changing the saved draft.
   const selected=requested?.revision===draft.revision?draft.interview.find(q=>q.id===requested.question):undefined;
   const pending=draft.interview.filter(q=>!q.deferred||q===selected);
   const deferred=draft.interview.filter(q=>q.deferred&&q!==selected);
-  const [editing,setEditing]=useState<Input|null>(null);
-  // Keep the unfinished reply intact while the user corrects a different turn.
-  const [writing,setWriting]=useState<Input|null>(null);
-  const prior=editing&&draft.conversation.find(t=>t.id===editing.id&&t.status==='current');
+  const prior=draft.conversation.find(t=>t.id===buffer.editing&&t.status==='current');
   const q=prior?.question??selected??pending[0];
-  const input=prior&&editing?editing:writing&&writing.id===q?.id?writing:
-    {id:q?.id,choices:[],details:'',voice:false};
+  // Never transplant an unfinished reply onto a different question or branch.
+  const key=prior?.id??JSON.stringify([q?.id,q?.prompt,q?.parent,q?.options,
+    q?.target&&draft.rows.find(r=>r.id===q.target)?.source]);
+  const input=buffer.replies[key]??{choices:prior?.choices??[],details:prior?.details??'',voice:false};
   const title=useRef<HTMLHeadingElement>(null);
   const anchor=useRef<HTMLButtonElement|null>(null);
   const first=useRef(true);
@@ -74,10 +76,10 @@ export function Grill({draft,busy,save,requested}:Props){
 
   useEffect(()=>{
     if(requested){
-      setEditing(null);
+      setBuffer(prev=>({...prev,editing:undefined}));
       setFeedback('');
     }
-  },[requested]);
+  },[requested,setBuffer]);
 
   useEffect(()=>{
     if(anchor.current){
@@ -94,8 +96,8 @@ export function Grill({draft,busy,save,requested}:Props){
   },[q?.id,prior?.id,size]);
 
   function update(values:Partial<Input>){
-    const set=prior?setEditing:setWriting;
-    set({...input,...values});
+    clearError();
+    setBuffer(prev=>({...prev,replies:{...prev.replies,[key]:{...input,...values}}}));
   }
   function pick(value:string){
     const selected=input.choices;
@@ -106,11 +108,20 @@ export function Grill({draft,busy,save,requested}:Props){
   function edit(turn:Turn){
     origin.current=document.activeElement instanceof HTMLButtonElement?document.activeElement:null;
     setFeedback('');
-    setEditing({id:turn.id,choices:turn.choices,details:turn.details,voice:false});
+    clearError();
+    setBuffer(prev=>({...prev,editing:turn.id}));
+  }
+  function clearReply(){
+    clearError();
+    setBuffer(prev=>{
+      const replies={...prev.replies};
+      delete replies[key];
+      return {replies};
+    });
   }
   function cancel(){
     anchor.current=origin.current;
-    setEditing(null);
+    clearReply();
   }
   async function submit(kind:'answer'|'finish-field'|'defer',reason=''){
     if(busy)return;
@@ -119,8 +130,7 @@ export function Grill({draft,busy,save,requested}:Props){
       kind==='answer'?await save('answer',q.id,input.details,input.choices,input.voice?'voice':'text'):
         await save(kind,q.id,reason);
     if(!saved)return;
-    if(prior)setEditing(null);
-    else setWriting(null);
+    clearReply();
     setFeedback(prior?'Answer updated. I checked the related questions again.':'');
   }
   const row=!prior&&q?.target?draft.rows.find(r=>r.id===q.target):null;
@@ -139,6 +149,8 @@ export function Grill({draft,busy,save,requested}:Props){
         <small>{prior?'Editing your answer':'Grill Me'} · {q.topic??fieldLabel(q.field)}</small>
         <h3 id="current-question" ref={title} tabIndex={-1}>{q.prompt}</h3>
         {row&&<blockquote>{row.quote}</blockquote>}
+        {row&&draft.evidence[row.id]?.invalid_answer&&!error&&
+          <p className="grill-hint">{draft.evidence[row.id].message}</p>}
         <SpeakQuestion text={q.prompt}/>
       </div>
       {prior&&<p className="grill-hint">Changing this answer updates your brief and may reopen related questions.
@@ -155,12 +167,14 @@ export function Grill({draft,busy,save,requested}:Props){
           <label htmlFor="interview-answer">{q.mode==='yesno'?'Add details (optional)':
             q.options.length?'Add details or write your own answer':'What should the brief say?'}</label>
           <textarea id="interview-answer" rows={2} maxLength={12000} value={input.details}
+            aria-invalid={!!error} aria-describedby={error?'reply-error':undefined}
             onChange={e=>update({details:e.target.value})}/>
           <VoiceInput id="answer-transcript" disabled={busy} onUse={transcript=>{
             update({details:[input.details.trim(),transcript].filter(Boolean).join('\n').slice(0,12000),voice:true});
             document.getElementById('interview-answer')?.focus();
           }}/>
         </div>
+        {error&&<p id="reply-error" className="reply-error" role="alert">{error}</p>}
         <div className="grill-submit">
           <button className="primary" disabled={!input.choices.length&&!input.details.trim()}>
             {prior?'Save changes':'Confirm answer'}</button>
