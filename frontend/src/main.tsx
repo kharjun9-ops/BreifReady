@@ -1,3 +1,4 @@
+import {PixelRift} from './LandingEffects';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
@@ -8,7 +9,7 @@ import type {Question,Turn} from './Grill';
 import {Notes, Decisions} from './Decisions';
 import {Requirements} from './Requirements';
 import type {FinderState,Suggestion} from './Finder';
-import {EvidenceLink, Review} from './Review';
+import {EvidenceLink, Review, ExpectedResults} from './Review';
 import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './Review';
 import {Visuals} from './Visuals';
 import type {Direction} from './Visuals';
@@ -53,7 +54,7 @@ async function api(method:string, body?:unknown, path='/api/draft') {
       'The workspace connection was interrupted. Try again.',0);
   }finally{window.clearTimeout(timeout)}
 }
-function App({focusRequest}:{focusRequest:boolean}){
+function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
   const [note,setNote]=useState('');
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Requirements');
@@ -173,11 +174,11 @@ function App({focusRequest}:{focusRequest:boolean}){
     </div>
     {ready && draft && <Progress draft={draft} current={step}
       showGuide={!editing && !estimating && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
-    {!ready?failure?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:<p role="status">Opening workspace…</p>:!draft?
+    {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Every great project<br/><em>starts with clarity.</em></h1><p>Transform conversations into actionable requirements, clear deliverables and confident decisions.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode,note})}}>
     <div className="row"><label htmlFor="original">Project request</label><button type="button" className="link" disabled={!!input} onClick={()=>{setInput(example);setIntakeMode('text')}}>Use an example</button></div>
-    <textarea autoFocus={focusRequest} id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
+    <textarea id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
     <VoiceInput id="request-transcript" disabled={busy} onUse={transcript=>{
       setInput(current=>[current.trim(),transcript].filter(Boolean).join('\n').slice(0,12000));
       setIntakeMode('voice');document.getElementById('original')?.focus();
@@ -207,7 +208,9 @@ function App({focusRequest}:{focusRequest:boolean}){
       saveBudget={(amount,currency)=>save('POST',{revision:draft.revision,amount,currency},'/api/budget')}
       onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
-    step==='Review'?<Decisions draft={draft} navigate={navigate} busy={busy} save={saveAction} edit={editor}/>:
+    step==='Review'?<><Decisions draft={draft} navigate={navigate} busy={busy} save={saveAction} edit={editor}/>
+      <ExpectedResults draft={draft} busy={busy} review={review}/>
+      <button className="primary" onClick={()=>navigate('Estimate')}>Continue to Estimate →</button></>:
     step==='Approve'?<><Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
       open={openDecision}/></>:
     step==='Design'?<Visuals draft={draft} busy={busy}
@@ -257,7 +260,7 @@ function onWorkspacePath(){
 
 function BriefReady(){
   const [workspace,setWorkspace]=useState(onWorkspacePath);
-
+  const [transition,setTransition]=useState(false);
   const entering=useRef(false);
   const busy=useRef(false);
   const openWorkspace=useCallback(()=>{
@@ -265,13 +268,13 @@ function BriefReady(){
     window.scrollTo({top:0,behavior:'instant'});
     setWorkspace(true);
   },[]);
-
+  const endTransition=useCallback(()=>{busy.current=false;setTransition(false)},[]);
 
   useEffect(()=>{
     function onPop(){
       busy.current=false;
       entering.current=false;
-
+      setTransition(false);
       setWorkspace(onWorkspacePath());
     }
     window.addEventListener('popstate',onPop);
@@ -279,23 +282,27 @@ function BriefReady(){
   },[]);
   useEffect(()=>{
     document.title=workspace?'BriefReady · Discovery workspace':'BriefReady · From vague ideas to clear briefs';
-    if(workspace&&entering.current){
+    if(workspace&&!transition&&entering.current){
       entering.current=false;
       document.getElementById('main-content')?.focus({preventScroll:true});
     }
-  },[workspace]);
+  },[workspace,transition]);
 
   function enter(event:React.MouseEvent<HTMLAnchorElement>){
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
     event.preventDefault();
     if(busy.current)return;
     entering.current=true;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      openWorkspace();
+      return;
+    }
     busy.current=true;
-    openWorkspace();
+    setTransition(true);
   }
   return <>
-    {workspace?<App focusRequest={entering.current}/>:<Landing onEnter={enter}/>}
-
+    {workspace?<App/>:<Landing onEnter={enter}/>}
+    {transition&&<PixelRift swap={openWorkspace} finish={endTransition}/>}
   </>;
 }
 

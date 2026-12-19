@@ -13,7 +13,7 @@ from .estimates import calculate, estimate_lines
 FIELDS = [
     ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:stock alerts?|product filters?|save custom measurements|login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
     ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|classy|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
@@ -67,6 +67,8 @@ def extract(original):
                 rows.append(dict(id=str(len(rows)),field="Features",quote=part,start=pos,end=pos+len(part),
                                  source="original",status="Confirmed"))
             continue
+        if not hits and re.match(r"(?:customers?|users?|staff|visitors?|admins?) (?:must be able to|can|must|should be able to) \w+",quote,re.I):
+            hits["Features"] = FIELDS[2][3]
         if not hits:
             hits["Other"] = ""
         for token in AMBIGUOUS.finditer(quote):

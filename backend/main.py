@@ -18,7 +18,7 @@ from .finder import PREFERENCES as FINDER_PREFERENCES
 from . import provider
 from .interview import apply_action
 from .followups import reconcile
-from .validation import add_source, check_evidence, effective_rows, scope_signature
+from .validation import add_source, check_evidence, effective_rows
 from . import visuals
 from .estimates import BudgetEdit, EstimateEdit, save_assumptions, save_budget
 from .guards import WorkspaceGuard, public_origin, uses_https
@@ -380,11 +380,10 @@ def review_scope(body: ReviewAction, request: Request):
             pending = [c for c in state["criteria"] if c["state"]!="Reviewed"]
             if not body.reviewed or not pending:
                 raise HTTPException(422,"Review the expected results first.")
-            rows = {r["id"]:r for r in project["rows"]}
             for item in pending:
                 rid = item["row"]
                 source = add_source(project,"Reviewed acceptance criterion",item["text"])
-                project.setdefault("criteria_decisions",{})[rid] = dict(basis=scope_signature(rows[rid]),source=source)
+                project.setdefault("criteria_decisions",{})[rid] = dict(basis=item["basis"],source=source)
             return save_scope(db,owner,project,state,source)
         if body.kind == "approve":
             if not body.reviewed or not state["approval"]["eligible"]:
@@ -414,9 +413,8 @@ def review_scope(body: ReviewAction, request: Request):
             criterion = next((c for c in state["criteria"] if c["row"] == body.key), None)
             if not criterion:
                 raise HTTPException(422, "A reviewed criterion must refer to a confirmed feature.")
-            row = next(r for r in project["rows"] if r["id"] == body.key)
             source = add_source(project, "Reviewed acceptance criterion", text)
-            project.setdefault("criteria_decisions", {})[body.key] = dict(basis=scope_signature(row), source=source)
+            project.setdefault("criteria_decisions", {})[body.key] = dict(basis=criterion["basis"], source=source)
         return save_scope(db, owner, project, state, source)
 
 

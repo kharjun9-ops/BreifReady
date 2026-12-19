@@ -1,4 +1,4 @@
-import {useId,useState} from 'react';
+import {useEffect,useId,useState} from 'react';
 import type {Draft, Row} from './main';
 import {EstimateSummary} from './Estimate';
 import type {Estimate} from './Estimate';
@@ -61,9 +61,7 @@ function FindingRow({finding,draft,busy,review,edit,open}:Props&{finding:Finding
 export function Review(props:Props){
   const {draft,busy,review}=props;
   const [acknowledgedRevision,setAcknowledgedRevision]=useState<number|null>(null);
-  const [checked,setChecked]=useState<number|null>(null);
-  const [dirty,setDirty]=useState<Set<string>>(new Set());
-  const [showResults]=useState(()=>draft.criteria.some(c=>c.state!=="Reviewed"));
+  const [hasEdits,setHasEdits]=useState(false);
   const acknowledged=acknowledgedRevision===draft.revision;
   const {latest,current,eligible}=draft.approval;
   return <div className="review-workspace">
@@ -94,24 +92,7 @@ export function Review(props:Props){
           </details>}
       </section>
     })}
-    {draft.criteria.length>0&&<details open={showResults}><summary>Expected results ({draft.criteria.length})</summary><section className="review-group" id="criteria" tabIndex={-1}>
-      <h3>How we’ll know it’s complete</h3>
-      <p>We’ve drafted these results for you. Edit and save any exceptions, then confirm the rest together.</p>
-      {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row} id={'criterion-'+c.row}>
-        <div className="row"><h4>{c.requirement}</h4><span className={'review-state '+(c.state==='Reviewed'?'resolved':'critical')}>{c.state}</span></div>
-        <DecisionForm key={c.state+':'+c.text} label="Expected result" initial={c.text}
-          button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
-          changed={value=>setDirty(prev=>{const next=new Set(prev);if(value)next.add(c.row);else next.delete(c.row);return next})}
-          busy={busy} save={async text=>{if(await review('criterion',c.row,text))setDirty(prev=>{const next=new Set(prev);next.delete(c.row);return next})}}/>
-      </section>):<small>Confirmed features will appear here.</small>}
-      {draft.criteria.some(c=>c.state!=="Reviewed")&&<>
-        <label><input type="checkbox" disabled={busy||dirty.size>0} checked={checked===draft.revision}
-          onChange={e=>setChecked(e.target.checked?draft.revision:null)}/> I’ve reviewed these results.</label>
-        <button disabled={busy||dirty.size>0||checked!==draft.revision}
-          onClick={()=>void review('criteria','','',true)}>Confirm all expected results</button>
-        {dirty.size>0&&<small>Save edited results before confirming the rest.</small>}
-      </>}
-    </section></details>}
+    <ExpectedResults draft={draft} busy={busy} review={review} onDirty={setHasEdits}/>
     <section className="review-group final-review">
       <h3>Final approval</h3>
       <div className="row"><h4>Budget and estimate</h4><button onClick={props.estimate}>Review estimate</button></div>
@@ -124,10 +105,10 @@ export function Review(props:Props){
         <details><summary>Preview this revision</summary><pre>{draft.brief}</pre><h4>Deliverables checklist</h4>
           <pre>{draft.checklist}</pre>{draft.questions&&<><h4>Open questions</h4><pre>{draft.questions}</pre></>}
         </details>
-        <label><input type="checkbox" checked={acknowledged} disabled={dirty.size>0||!eligible||busy}
+        <label><input type="checkbox" checked={acknowledged} disabled={hasEdits||!eligible||busy}
           onChange={e=>setAcknowledgedRevision(e.target.checked?draft.revision:null)}/>
           {' '}I reviewed the requirements, original wording, expected results and open questions for revision {draft.revision}.</label>
-        <button className="primary" disabled={dirty.size>0||!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve project brief</button>
+        <button className="primary" disabled={hasEdits||!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve project brief</button>
       </>}
       {latest&&!current&&<details className="review-history"><summary>Previous approval · revision {latest.revision}</summary>
         <p>Approved <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time></p>
@@ -137,3 +118,32 @@ export function Review(props:Props){
   </div>
 }
 
+
+
+export function ExpectedResults({draft,busy,review,onDirty}:Pick<Props,'draft'|'busy'|'review'>&{onDirty?:(v:boolean)=>void}){
+  const [checked,setChecked]=useState<number|null>(null);
+  const [dirty,setDirty]=useState<Set<string>>(new Set());
+  const approved=draft.criteria.filter(c=>c.state==='Reviewed').length;
+  const [expanded]=useState(()=>approved<draft.criteria.length);
+  useEffect(()=>onDirty?.(dirty.size>0),[dirty,onDirty]);
+  if(!draft.criteria.length)return null;
+  return <section className="review-group results" id="criteria" tabIndex={-1}>
+    <h3>Expected results</h3>
+    <p>{draft.criteria.length} included · {approved} confirmed</p>
+    {draft.criteria.map((c,i)=><details key={c.row} className="review-item" open={onDirty?expanded:undefined} id={'criterion-'+c.row}>
+      <summary>{i+1}. {c.requirement} <span className={'review-state '+(c.state==='Reviewed'?'resolved':'critical')}>
+        {onDirty?c.state:c.state==='Reviewed'?'Confirmed':'Draft'}</span></summary>
+        <DecisionForm key={c.state+':'+c.text} label="Expected result" initial={c.text}
+          button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
+          changed={value=>setDirty(prev=>{const next=new Set(prev);if(value)next.add(c.row);else next.delete(c.row);return next})}
+          busy={busy} save={async text=>{if(await review('criterion',c.row,text))setDirty(prev=>{const next=new Set(prev);next.delete(c.row);return next})}}/>
+    </details>)}
+      {draft.criteria.some(c=>c.state!=="Reviewed")&&<>
+        <label><input type="checkbox" disabled={busy||dirty.size>0} checked={checked===draft.revision}
+          onChange={e=>setChecked(e.target.checked?draft.revision:null)}/> I’ve reviewed these results.</label>
+        <button disabled={busy||dirty.size>0||checked!==draft.revision}
+          onClick={()=>void review('criteria','','',true)}>Confirm all expected results</button>
+        {dirty.size>0&&<small>Save edited results before confirming the rest.</small>}
+      </>}
+  </section>
+}

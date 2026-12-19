@@ -207,3 +207,59 @@ def test_ambiguous_letter_and_specific_options(client):
     assert 'patients' in questions['field-Features']['prompt']
     assert 'Appointment requests' in questions['field-Features']['options']
     assert 'Sell products' not in questions['field-Objective']['options']
+
+
+@pytest.mark.parametrize('duplicate',['build cloth web asap','create clothng webiste ASAP','make apparel site asap'])
+def test_repeated_site_and_constraints(client,duplicate):
+    raw=('I need a website for my clothing business.'+duplicate+
+         ' n Customers must be able to log in. The design should be modern. Our budget is ₹50,000.'
+         ' No online payments. Must use existing hosting.')
+    state,_=start(client,raw)
+    assert state['original']==raw
+    assert state['cleaned']==('I need a website for my clothing business as soon as possible. '
+        'Customers must be able to log in. The design should be modern. Our budget is ₹50,000. '
+        'No online payments. Must use existing hosting.')
+    assert any(r['field']=='Deadline' and r['status']=='Unclear' for r in state['rows'])
+    assert len([r for r in state['rows'] if r['field']=='Deliverables'])==1
+    assert len(state['estimate']['items'])==2
+    assert state['brief'].count('clothing business')==1
+
+
+def test_five_features_and_pdf(client):
+    from io import BytesIO
+    from pypdf import PdfReader
+    state,_=start(client,'Build a website. Customer login. Product filters. Wishlist. Stock alerts. '
+                  'Save custom measurements. Add a wish list. Budget ₹50,000.')
+    assert len(state['criteria'])==5
+    assert len(state['estimate']['items'])==6
+    assert len({c['text'] for c in state['criteria'] if c['text']})==5
+    key=state['criteria'][-1]['row']
+    manual='The saved waist value remains 81 cm after reload.'
+    state=client.post('/api/review',json=dict(revision=state['revision'],kind='criterion',key=key,text=manual)).json()
+    state=action(client,state,'note','Review',text='Please check these examples.')
+    state=client.post('/api/review',json=dict(revision=state['revision'],kind='criteria',reviewed=True)).json()
+    assert manual in state['brief']
+    pdf=client.get('/api/brief.pdf',params={'revision':state['revision']})
+    assert manual in ' '.join(' '.join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages).split())
+    state=action(client,state,'include',key)
+    assert len(state['criteria'])==4 and manual not in state['brief']
+    state=action(client,state,'include',key)
+    assert manual in state['brief']
+    state=client.patch('/api/draft',json=dict(revision=state['revision'],row_id=key,field='Features',text='Archive saved outfits')).json()
+    assert manual not in state['brief'] and 'active list' in state['criteria'][-1]['text']
+
+
+def test_criteria_from_interview_and_suggestions(client):
+    state,_=start(client,'Create a website.')
+    state=action(client,state,'answer','field-Features',choices=['Contact form','Booking'])
+    assert [c['requirement'] for c in state['criteria']]==['Contact form','Booking']
+    state=action(client,state,'answer','field-Deliverables',text='Compare saved outfits')
+    assert 'side by side' in state['criteria'][-1]['text']
+
+
+def test_accepted_suggestion_results(client):
+    state,_=start(client,'Create an online store.')
+    ideas=[v for v in state['suggestions'] if v['field']=='Features']
+    state=action(client,state,'accept',ideas[0]['id'])
+    state=action(client,state,'reject',ideas[1]['id'])
+    assert [c['requirement'] for c in state['criteria']]==[ideas[0]['text']]

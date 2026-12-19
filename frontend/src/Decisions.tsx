@@ -64,6 +64,5 @@ export function Decisions({draft:d,busy,save,navigate,edit}:Props & {edit:(row:R
       })}</ol>
       {!groups[i].length&&<small>No decisions here yet.</small>}
     </details>)}
-    <button className="primary" onClick={()=>navigate('Estimate')}>Continue to Estimate →</button>
   </div>
 }

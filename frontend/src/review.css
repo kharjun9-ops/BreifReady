@@ -12,3 +12,10 @@
 .evidence-link{border-left:3px solid #8ba894;padding-left:12px;margin:18px 0;overflow-wrap:anywhere}
 .evidence-link blockquote{border:none;padding:0;margin:8px 0;font-size:1rem}
 
+
+.results {margin:1.5rem 0;overflow-wrap:anywhere}
+.results summary {cursor:pointer;font-weight:650;color:#173d31}
+.results summary span {margin-left:.6rem}
+.results details[open] summary {margin-bottom:.75rem}
+.results textarea {width:100%;margin:.4rem 0}
+.results>label {display:block;margin:1rem 0}

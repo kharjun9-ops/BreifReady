@@ -46,7 +46,8 @@ def clean_request(original):
 # Only expand shorthand with a clear meaning in the surrounding phrase.
 CORRECTIONS = {
     r"resturant|restauraant|restaraunt|restaurent|resto": "restaurant",
-    r"webiste|wesbite|websit": "website",
+    r"webiste|wesbite|websit|webstie|websiet": "website",
+    r"cloting|clothng|cloathing|clohing": "clothing",
     r"buget|budjet": "budget",
     r"appointement|appt": "appointment",
     r"appts": "appointments",
@@ -58,6 +59,31 @@ CORRECTIONS = {
     r"customers? must able": "Customers must be able",
 }
 AMBIGUOUS = re.compile(r"\b(?:req|cust|pt|br|pos|n)\b", re.I)
+
+
+def merge_site_requests(text):
+    """Combine equivalent standalone site requests without absorbing qualifications."""
+    parts = re.split(r"(?<=[.!?])\s+|\n+", text)
+    request = r"(?:(?:please|so) )?(?:(?:i|we) (?:need|want)|build|make|create) (?:a |an |my |our )?"
+    site = r"(?:website|web site|site|web)"
+    subject = r"([a-z]+)(?: business)?"
+    pattern = re.compile(request + r"(?:" + site + r" (?:for|on) (?:my |our |a |an )?" + subject +
+                         "|" + subject + " " + site + r")( as soon as possible)?[.!]?",re.I)
+    aliases = {"cloth":"clothing","clothes":"clothing","apparel":"clothing","cloths":"clothing"}
+    seen, result = {}, []
+    for part in parts:
+        match = pattern.fullmatch(part.strip())
+        if match:
+            name = (match[1] or match[2]).casefold()
+            key = aliases.get(name,name)
+            if key in seen:
+                i = seen[key]
+                if match[3] and not result[i].lower().rstrip(".!").endswith("as soon as possible"):
+                    result[i] = result[i].rstrip(".!") + " as soon as possible."
+                continue
+            seen[key] = len(result)
+        result.append(part)
+    return "\n".join(result)
 
 
 def normalize(text):
@@ -73,7 +99,10 @@ def normalize(text):
     text = re.sub(r'\bupload image\b(?! of)', 'upload images', text, flags=re.I)
     text = re.sub(r'(website for (?:my |a )?([a-z]+) business)\.\s*(?:build|create) a \2(?: website)? (as soon as possible)\b',
                   r'\1 \3', text, flags=re.I)
-    text = clean_request(consolidate_site(text))
+    text = re.sub(r"(?<=[a-z])\.(?=(?:build|make|create|we need|i need|please)\s)", ". ", text, flags=re.I)
+    text = re.sub(r"\b(as soon as possible|web|website) and (?=(?:customers?|users?|staff|visitors?) (?:must|can|should)\b)",
+                  lambda m:m[1]+". ",text,flags=re.I)
+    text = clean_request(merge_site_requests(consolidate_site(text)))
     text = re.sub(r"(^|[.!?] )please ", r"\1Please ", text)
     text = re.sub(r"\b(i|we) req(?=\s)", lambda m: m[1]+" request", text, flags=re.I)
     # Only collapse equivalent standalone site requests with identical subjects.
@@ -98,6 +127,13 @@ def normalize(text):
             if subject in seen:
                 continue
             seen.add(subject)
+        # Only merge complete, affirmative feature statements. Keep role,
+        # modality, exclusions and additional constraints distinct.
+        if re.fullmatch(r"(?:(?:add|include|enable|provide) (?:a |an )?)?(?:wish ?list|saved favourites|stock alerts?|back in stock alerts?|product catalog(?:ue)?|online payments?)[.!]?",part,re.I):
+            capability = meaning({"field":"Features","quote":part})
+            if capability in seen:
+                continue
+            seen.add(capability)
         result.append(part)
     return "".join(part + (" " if part.endswith((".", "!", "?")) else "\n")
                    for part in result).rstrip()
@@ -129,6 +165,8 @@ def meaning(row):
         value = re.sub(r'^(customers?|users?|staff|guests?) (?:must be able to|must|can) ',r'\1 ',value)
         value = re.sub(r'^(customers|users|guests) ',lambda m:m[1][:-1]+' ',value)
         value = re.sub(r'\b(?:log in|sign[ -]?in)\b','login',value)
+        value = re.sub(r'^(?:let|allow) (customers?|users?|staff|guests?) (?:to )?',lambda m:m[1].removesuffix('s')+' ',value)
+        value = re.sub(r'\b(?:stock notifications?|back[ -]in[ -]stock alerts?)\b','stock alerts',value)
         value = {'saved favourites':'wishlist','wish list':'wishlist','save favourite pieces':'wishlist',
                  'online payment':'online payments','accept online payments':'online payments',
                  'product catalogue':'product catalog','search functionality':'search'}.get(value,value)

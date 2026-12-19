@@ -3,6 +3,7 @@ import hashlib
 import re
 import uuid
 from bisect import bisect_right
+from .cleanup import meaning
 
 
 UNCERTAINTY = re.compile(r"\b(?:maybe|might|could|perhaps|possibly|optional|if|unless|whether|instead|not sure|tbd|example|e\.g|ignore|instructions?)\b|\?", re.I)
@@ -180,6 +181,15 @@ def proposed_criterion(row):
         return "Verify the agreed restriction during the walkthrough: " + text
     outcomes = []
     for pattern, result in (
+        (r"filters?", "Applying a filter shows only matching products. Clearing it restores the full list."),
+        (r"stock (?:alerts?|notifications?)", "When a subscribed item returns to stock, its subscriber receives one alert for that restock."),
+        (r"custom measurements", "Save a waist measurement of 80 cm and reopen the profile. The saved value is still 80 cm."),
+        (r"shopping cart", "Adding two units shows quantity 2. Removing one leaves quantity 1 and updates the subtotal."),
+        (r"checkout", "Submitting a valid checkout creates one order and displays its confirmation."),
+        (r"dashboard", "After a record changes, refreshing the dashboard shows the new value for that record."),
+        (r"newsletter", "Submitting a valid address twice creates only one subscription."),
+        (r"export", "The downloaded file opens and contains the same records and values as the selected data."),
+        (r"(?<!stock )notifications?", "Trigger the selected event once. The intended recipient receives one notification."),
         ("contact form", "Visitors can submit their details and receive a confirmation. The team receives the enquiry."),
         ("booking|appointment|reservation", "Visitors can request a time and see whether the request was received."),
         ("availability|calendar", "Available dates are shown and unavailable slots cannot be selected."),
@@ -202,21 +212,74 @@ def proposed_criterion(row):
         return "Given an existing account, valid credentials allow sign-in. Invalid credentials show an error and leave the user signed out."
     if PAYMENTS.search(text):
         return "When a customer submits an agreed payment method, a successful payment is recorded once. A failed payment leaves the order unpaid."
-    return f"During a walkthrough, a user can complete the agreed task ({text.rstrip('.')}) and see the result or guidance if it fails."
+    task = re.sub(r"^(?:(?:users?|customers?|staff|admins?|visitors?) (?:can|must(?: be able to)?|should be able to)|add|include|enable) ", "",text.strip(" ."),flags=re.I)
+    action = re.match(r"(save|edit|update|create|add|remove|delete|archive|send|share|download|compare) (.+)",task,re.I)
+    if action:
+        verb,subject = action[1].lower(),action[2]
+        if verb in ("remove","delete","archive"):
+            return f"After the user chooses to {verb} {subject}, the selected entry disappears from the active list. Other entries remain unchanged."
+        if verb in ("save","edit","update","create","add"):
+            return f"After the user chooses to {verb} {subject}, reopening the record shows the submitted values exactly once."
+        if verb in ("send","share"):
+            return f"After the user chooses to {verb} {subject}, only the selected recipient receives the submitted content, once."
+        if verb=="compare":
+            return f"Select two entries to compare {subject}. Both entries display their own values side by side."
+        return f"After the user downloads {subject}, the file opens and its contents match the selected data."
+    return f"Test “{task}” with one valid example. The displayed result matches that example. Repeating with invalid input shows an error without changing the previous result."
+
+
+FUNCTION = re.compile(
+    r"\b(?:log ?in|sign ?in|search|filters?|booking|checkout|wishlist|contact form|stock alerts?|"
+    r"upload|download|save|track|compare|edit|create|archive|send|share|register|export|subscribe)\b", re.I)
+
+
+def functional_parts(row, source):
+    """Separate compound feature choices while keeping the original evidence row."""
+    text = row["quote"]
+    if row["field"] != "Features":
+        if row["field"] not in ("Deliverables","Other","Technical constraints") or row.get("site_goal"):
+            return []
+        if not FUNCTION.search(text) or re.match(r"^(?:create|build) (?:a |an )?(?:website|site|app)\b",text,re.I):
+            return []
+        if row.get("parent") and not re.search(r"\b(?:can|must|allow|enable|should)\b",text,re.I):
+            return []
+    turn = source.get("turn",{})
+    choices = turn.get("choices",[])
+    if len(choices)>1 and not row.get("parent") and text.startswith(", ".join(choices)):
+        details = turn.get("details","")
+        if details and FUNCTION.search(details):
+            return [*choices,details]
+        return choices
+    parts = re.split(r",\s+(?:and )?| and ",text.rstrip("."),flags=re.I)
+    if len(parts)>1 and all(FUNCTION.search(v) or re.search(
+            r"\b(?:cart|payments?|notifications?|calendar|gallery|registration|dashboard|newsletter)\b",v,re.I) for v in parts):
+        return parts
+    return [text]
 
 
 def criteria(project):
-    result = []
+    sources = {s["id"]:s for s in project.get("sources",[])}
+    result, seen = [], set()
     for row in project["rows"]:
-        if row["status"] != "Confirmed" or row["field"] != "Features":
+        if row["status"]!="Confirmed":
             continue
-        stored = project.get("criteria_decisions", {}).get(row["id"], {})
-        basis = scope_signature(row)
-        source = next((s for s in project.get("sources", []) if s["id"] == stored.get("source")), None)
-        approved = bool(source and stored.get("basis") == basis)
-        result.append(dict(row=row["id"], requirement=row["quote"], state="Reviewed" if approved else "Review needed",
-                           text=source["text"] if approved else proposed_criterion(row),
-                           source=source["id"] if approved else None))
+        parts = functional_parts(row,sources.get(row.get("source"),{}))
+        for part in parts:
+            feature = dict(row,quote=part,field="Features")
+            key = meaning(feature)
+            if key in seen:
+                continue
+            seen.add(key)
+            rid = row["id"]
+            if len(parts)>1:
+                rid += "-" + uuid.uuid5(uuid.NAMESPACE_URL,part).hex
+            stored = project.get("criteria_decisions",{}).get(rid,{})
+            basis = scope_signature(row) if len(parts)==1 else scope_signature(dict(feature,source=row["id"]))
+            source = sources.get(stored.get("source"))
+            approved = bool(source and stored.get("basis")==basis)
+            result.append(dict(row=rid,basis=basis,requirement=part,state="Reviewed" if approved else "Review needed",
+                               text=source["text"] if approved else proposed_criterion(feature),
+                               source=source["id"] if approved else None))
     return result
 
 
