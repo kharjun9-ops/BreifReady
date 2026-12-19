@@ -23,6 +23,9 @@ MULTIPLIERS = {"simple": DEC("0.75"), "standard": DEC("1"), "complex": DEC("1.5"
 
 # Planning baselines for this prototype. Values are editable at the item level.
 CATALOGUE = [
+    (r"\bwishlist\b", "Wishlist", 4, 8),
+    (r"\b(?:size|outfit) recommendations\b", "Product recommendations", 8, 16),
+    (r"\bcustomer reviews\b", "Customer reviews", 5, 10),
     (r"\b(?:web\s*site|web app)\b", "Website shell", 8, 14),
     (r"\b(?:password recovery|password reset)\b", "Password recovery", 4, 8),
     (r"\b(?:login|log in|sign[ -]?in|registration)\b", "Account access", 6, 12),

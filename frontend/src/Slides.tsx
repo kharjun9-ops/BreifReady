@@ -31,7 +31,11 @@ export function Slides({draft,pages,change,uploads}:{uploads:{id:string;label:st
   const round=batch??(2*(page?.variation??0))+(Number(page?.artwork?.split('-')[1])>=5?1:0);
   const offset=round%2*5;
   const matchesPage=Math.floor(round/2)===(page?.variation??0);
-  const choices=Array.from({length:5},(_,i)=>preset(draft.directions,offset+i,Math.floor(round/2)));
+  const order=draft.directions.collection==='fashion'?[0,2,1,4,3]:[0,1,2,3,4];
+  // Saved fifth choices remain available in the editor.
+  const picked=Number(page?.artwork?.split('-')[1])-offset;
+  if(matchesPage&&picked===order[4])order[3]=picked;
+  const choices=order.slice(0,4).map(i=>preset(draft.directions,offset+i,Math.floor(round/2)));
   function edit(values:Partial<Slide>){
     change(pages.map((p,i)=>i===index?{...p,...values}:p));
   }
@@ -65,8 +69,8 @@ export function Slides({draft,pages,change,uploads}:{uploads:{id:string;label:st
       }}><span aria-hidden="true">＋</span>Add your own inspiration</button>
     </div>
     <div className="actions">
-      <button type="button" onClick={()=>setBatch((round+1)%40)}>Generate 5 more</button>
-      {round>0&&<button type="button" onClick={()=>setBatch(round-1)}>Previous five</button>}
+      <button type="button" onClick={()=>setBatch((round+1)%40)}>Generate 4 more</button>
+      {round>0&&<button type="button" onClick={()=>setBatch(round-1)}>Previous four</button>}
       <small role="status">Set {round+1} · Local image library</small>
     </div>
     {page&&<>

@@ -6,7 +6,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   await page.goto('/workspace');
   await page.getByRole('button',{name:'Use an example'}).click();
   await page.getByRole('button',{name:'Analyse request'}).click();
-  await page.locator('aside summary').filter({hasText:'Confirmed'}).click();
+  await page.locator('.category-bar button').first().click();
   await expect(page.locator('aside select')).toHaveCount(0);
   await page.getByRole('button',{name:'Estimate',exact:true}).click();
   await page.getByText('Developer settings and priorities').click();
@@ -35,6 +35,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   await feature.selectOption('Should have');
   await expect(feature).toHaveCount(0);
   await page.getByRole('button',{name:'Review',exact:true}).click();
+  await page.locator('.category-bar button').nth(1).click();
   await expect(page.locator('article section').filter({hasText:'Unclear'})).toContainText('log in');
 });
 

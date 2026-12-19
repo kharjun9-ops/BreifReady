@@ -58,7 +58,8 @@ def test_website_fields_are_independent():
     assert {row["field"]: row["quote"] for row in state["rows"]} == {
         "Objective": "Create a five-page website for my bakery",
         "Deliverables": "five-page website", "Features": "online booking", "Budget": "₹50,000"}
-    assert "Table reservation" in state["interview"][0]["options"]
+    assert "Cake tasting" in state["interview"][0]["options"]
+    assert "Table reservation" not in state["interview"][0]["options"]
     assert all(check["state"] == "linked" for check in state["evidence"].values())
 
 

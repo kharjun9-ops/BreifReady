@@ -6,8 +6,10 @@ test.use({bypassCSP:true});
 test('a client can review store suggestions and return to deferred decisions',async({page},info)=>{
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/workspace');
-  await page.getByLabel('Project request').fill('I need an online store for my clothing business.');
+  await page.getByLabel('Project request').fill('I need an online store for my retail business.');
   await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.locator('.category-bar button').last().click();
+  await page.getByText('Suggestion settings and deferred ideas').click();
   const finder=page.getByRole('region',{name:'Forgotten Requirements Finder'});
   const action=(name:string)=>finder.getByRole('button',{name,exact:true});
   await expect(finder).toContainText('Returns policy page');
@@ -23,6 +25,8 @@ test('a client can review store suggestions and return to deferred decisions',as
   await action('Accept').click();
   await expect(finder).toContainText('Returns policy page · added to your brief');
   await page.reload();
+  await page.locator('.category-bar button').last().click();
+  await page.getByText('Suggestion settings and deferred ideas').click();
   await expect(finder).toContainText('Stock tracking');
   await page.setViewportSize({width:320,height:780});
   await finder.getByText('Deferred suggestions (1)').click();
@@ -47,6 +51,8 @@ test('a project type can be chosen and corrected without adding features',async(
   await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Build a website.');
   await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.locator('.category-bar button').last().click();
+  await page.getByText('Suggestion settings and deferred ideas').click();
   const finder=page.getByRole('region',{name:'Forgotten Requirements Finder'});
   const type=finder.getByRole('combobox',{name:'Project type'});
   await type.selectOption('booking');
@@ -54,7 +60,26 @@ test('a project type can be chosen and corrected without adding features',async(
   await type.selectOption('portfolio');
   await expect(finder).toContainText('Project gallery');
   await page.reload();
+  await page.locator('.category-bar button').last().click();
+  await page.getByText('Suggestion settings and deferred ideas').click();
   await expect(type).toHaveValue('portfolio');
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').nth(1)).toHaveText('☐ website');
+});
+
+test('mobile review separates optional ideas and opens the right booking question',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace');
+  await page.getByLabel('Project request').fill('Create a clothing website with booking.');
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  const tabs=page.locator('.category-bar button');
+  await expect(tabs).toHaveCount(4);
+  await tabs.last().click();
+  const items=page.locator('.requirements ol li');
+  const first=await items.first().locator('strong').innerText();
+  await items.first().getByText('Dismiss').click();
+  await expect(items.filter({hasText:first})).toHaveCount(0);
+  await tabs.nth(1).click();
+  await page.getByRole('button',{name:'Clarify Booking type'}).click();
+  await expect(page.getByText('Tailoring appointments',{exact:true})).toBeVisible();
 });

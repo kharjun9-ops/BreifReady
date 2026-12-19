@@ -17,7 +17,9 @@ Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfami
 
 ## Forgotten Requirements Finder
 
-Open **Review** after analysing a request. The Finder compares the original wording and current decisions with local templates for online stores, bookings, portfolios and business websites. Auto can recognise multiple types. Use the project type menu to correct a match or choose a template for an unfamiliar request. This choice only filters the suggestions. The Finder also checks for missing password recovery when login is confirmed.
+Open **Review** after analysing a request. Select **Confirmed** to inspect evidence or edit a decision. Use **Unclear** for ambiguous wording and **Missing** for decisions still needed. **Suggested** lists optional ideas. Choose **Add** to include one or **Dismiss** to hide it without changing scope, readiness or estimates.
+
+Open **Suggestion settings and deferred ideas** for the full Finder. The Finder compares the original wording and current decisions with local templates for online stores, bookings, portfolios and business websites. Auto can recognise multiple types. Use the project type menu to correct a match or choose a template for an unfamiliar request. This choice only filters the suggestions. The Finder also checks for missing password recovery when login is confirmed.
 
 - **Accept** adds the displayed feature or deliverable to the brief and checklist. Review its wording in Confirmed. New features require acceptance criteria, and unpriced work needs an effort range in Estimate.
 - **Reject** records an explicit exclusion. You can edit that decision in **Your project features → Excluded**.
@@ -27,7 +29,9 @@ Only accepting or rejecting changes the scope revision. Matching uses English ke
 
 ## Conversational Grill Me
 
-Open **Clarify** after analysing a request. Try “Build a website for my shop. Maybe online payments?” Choose Yes and confirm an answer to see payment methods. You can type, select options or review a voice transcript. The interview also follows up on sign-in and booking choices. It uses local English rules, so unusual wording may need a correction in Review.
+Open **Clarify** after analysing a request. Questions show up to four primary choices. For example, a clothing site with booking offers fittings and tailoring. Choosing tailoring opens a scheduling question. A restaurant gets table and dining options. When the business is unclear, describe it in your own words. Store questions depend on evidence of online selling. A clothing catalogue alone does not imply checkout.
+
+Try “Build a website for my shop. Maybe online payments?” Choose Yes and confirm an answer to see payment methods. You can type, select options or review a voice transcript. The interview also follows up on sign-in and booking choices. It uses local English rules, so unusual wording may need a correction in Review.
 
 **Confirm answer** automatically completes a topic when its answers are clear and its follow-ups and review checks are resolved. Reopening a saved draft applies the same rules to previous replies. An initial request can still prompt a question about additional features, goals or deliverables. Choose **Nothing else to add** if the list is complete.
 
@@ -73,7 +77,7 @@ The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skil
 
 Follow the numbered prompts from request to handoff. The steps remain available to revisit decisions. Clarify offers choices based on gaps such as booking type, redesign goal and budget flexibility. Clients can clear selections, supply custom wording or defer. Check original evidence before approving, especially for mixed requests or uncertain amounts. Existing drafts keep their saved extraction.
 
-In Design, choose one of five website mockups generated from the original request. **Generate 5 more** cycles through local combinations of layouts, palettes, type and imagery. Later sets reuse assets. Use **Previous five** to go back. Navigation, product lists, calls to action and example copy are visual suggestions only. They do not add features to the project.
+In Design, choose one of four website mockups generated from the original request. **Generate 4 more** cycles through local combinations of layouts, palettes, type and imagery. Later sets reuse assets. Use **Previous four** to go back. Navigation, product lists, calls to action and example copy are visual suggestions only. They do not add features to the project.
 
 Change typography, colours, button shape, navigation, layout or icons on each page. **Add your own inspiration** uploads a private reference. Choose a selected upload under **Campaign image** to place it in a page. **Save as inspiration** saves a draft. **Confirm design details** records the settings in the brief. The PDF appendix includes the chosen reference photos. It does not reproduce the browser layout.
 

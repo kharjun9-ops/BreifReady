@@ -1,0 +1,17 @@
+.intake .intro h1{font-size:clamp(2.65rem,5.4vw,4.8rem);line-height:1.04;letter-spacing:-.055em;margin-bottom:24px}
+.intake .intro h1 em{color:#387058;font:italic 1.03em/1.08 Georgia,serif;letter-spacing:-.05em}
+.requirements{container-type:inline-size;overflow-wrap:anywhere}
+.category-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:18px 0 12px}
+.category-bar button{font:600 .88rem system-ui;border:0;padding:12px 3px;background:transparent;color:var(--tone);border-radius:6px 6px 0 0}
+.category-bar button:nth-child(1){--tone:#235d43;--wash:#e2efe4}
+.category-bar button:nth-child(2){--tone:#91440c;--wash:#f9e8d4}
+.category-bar button:nth-child(3){--tone:#a02c32;--wash:#f9e1df}
+.category-bar button:nth-child(4){--tone:#27568d;--wash:#dfeaf6}
+.category-bar button[aria-pressed=true],.category-bar button:hover{background:var(--wash);color:var(--tone);box-shadow:inset 0 -3px var(--tone)}
+.requirements ol{padding-left:1.45rem}
+.requirements li{padding:12px 0;border-bottom:1px solid #cdd8ce}
+.req-line{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.req-line small,.req-line details{display:block;margin-top:4px}
+.req-line .actions{margin:0;flex-shrink:0}
+.requirements summary{cursor:pointer;font-size:.9rem;padding:5px 0;color:#315d4b}
+@container(max-width:490px){.category-bar{grid-template-columns:1fr 1fr}.req-line{display:grid}}

@@ -455,3 +455,11 @@ The sidebar and final approval checklist link open decisions to Review, Clarify 
 Estimate now opens with cost, time in whole working days and a short list of included items. It separates work awaiting a price and labels sample figures. Optional features, developer settings, priorities and project details are available on demand. Continue to approval opens the review step. The server still calculates the original estimate and PDF ranges.
 
 The customer can keep a stated amount, use the upper end of a fully priced estimate, or set a different budget. The server prices distinct interview feature selections together using existing effort ranges. Incomplete pricing, mixed currencies and ambiguous amounts suppress automatic comparisons. The sample rate stays illustrative. A revision-checked budget decision updates evidence, the Budget topic and the brief while preserving the original request and prior approval snapshot. The progress checkmarks are separate from the weighted score. The completeness breakdown links an unfinished Budget directly to Estimate.
+
+### Round 3 · Contextual review and clarification
+
+Review groups evidence and decisions under Confirmed, Unclear, Missing and Suggested. The full Finder remains available under Suggested. Dismissal is a saved preference. Only accepted ideas enter confirmed scope. Approve includes an editable summary, open decisions, optional ideas, checklist and access to export.
+
+Business patterns and terminology live in backend/context.py. The follow-up engine combines these with active features and earlier answers. A business-only reply to an ambiguous booking request leaves the booking decision open. Changing the business retires incompatible booking details and scheduling answers but retains their history. Templates use English rules and can miss mixed businesses or unfamiliar wording. The visual editor shows four options per set and preserves old selections. No new service, database migration or deployment is required to run locally.
+
+Codex assisted with implementation, documentation and automated regression tests. Local checks used pytest, the frontend production build and Playwright with system Chromium.

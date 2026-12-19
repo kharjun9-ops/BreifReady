@@ -98,6 +98,6 @@ test('speech is opt-in, transcripts are editable, and the question plays on requ
   await page.getByRole('button',{name:'Use transcript'}).click();
   await page.getByRole('button',{name:'Confirm answer'}).click();
   await page.getByRole('button',{name:'Review',exact:true}).click();
-  await expect(page.getByRole('button',{name:/Clients can book an appointment.*Reviewed answer transcript/})).toBeVisible();
+  await expect(page.locator(".requirements li").filter({hasText:"Clients can book an appointment"}).locator("summary")).toContainText("Reviewed answer transcript");
 });
 

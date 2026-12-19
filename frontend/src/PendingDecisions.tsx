@@ -9,7 +9,7 @@ export type Destination =
 
 function destination(draft:Draft, name:string):Destination {
   const finding=draft.validation.find(f=>f.title===name&&f.critical&&!f.resolved);
-  const question=draft.interview.find(q=>finding?q.id===finding.id:q.field===name);
+  const question=draft.interview.find(q=>finding?q.id===finding.id:(q.topic===name||q.field===name));
   if(question)return {step:'Clarify',question:question.id,revision:draft.revision};
 
   if(finding){

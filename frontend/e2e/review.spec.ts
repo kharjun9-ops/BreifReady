@@ -5,6 +5,7 @@ test('pending items open their exact question or approval field',async({page},in
   await page.goto('/workspace');
   await page.getByLabel('Project request').fill('Create a website. Accept online payments. Require customer login.');
   await page.getByRole('button',{name:'Analyse request'}).click();
+  await page.getByRole('button',{name:'Clarify',exact:true}).click();
   const sidebar=page.locator('aside .pending-decisions');
   const jump=(name:RegExp)=>sidebar.getByRole('button',{name});
   await jump(/Objective.*Clarify/).click();

@@ -2,9 +2,10 @@
 import re
 from typing import NamedTuple
 
+from .context import business, selling
 from .validation import NEGATION, REFERENCE_ONLY, UNCERTAINTY, clauses
 
-PREFERENCES = {"finder-type", "defer-suggestion", "revisit-suggestion"}
+PREFERENCES = {"dismiss", "finder-type", "defer-suggestion", "revisit-suggestion"}
 
 
 class Idea(NamedTuple):
@@ -126,12 +127,23 @@ def detect(project):
 
 def find_missing(project):
     rows = project["rows"]
+    domain = business(project.get("original",""),rows)
     selected = project.get("finder_type", "auto")
     detected = detect(project)
     profiles = list(detected) if selected == "auto" else [selected]
     meta = dict(selected=selected, detected=detected, version=project.get("finder_version", 0),
                 types={key: t.label for key, t in TEMPLATES.items()})
+    if selected == "auto" and domain=="fashion" and not selling(project.get("original",""),rows):
+        profiles = [p for p in profiles if p != "store"]
+        detected.pop("store",None)
     candidates = [(key, idea) for key in profiles for idea in TEMPLATES[key].ideas]
+    if domain=="fashion" and selected=="auto":
+        candidates = [("fashion",idea) for idea in (
+            Idea("wishlist","Wishlist","Let shoppers save their favourite pieces.",r"wish ?lists?|save favou?rites"),
+            Idea("sizes","Size recommendations","Help shoppers choose the right fit.",r"size (guide|recommendations?)"),
+            Idea("reviews","Customer reviews","Help visitors compare real experiences.",r"reviews?|testimonials?"),
+            Idea("outfits","Outfit recommendations","Show customers which pieces go together.",r"outfits?"),
+        )] + [pair for pair in candidates if pair[1].key!="testimonials"]
     if any(r["field"] == "Features" and r["status"] == "Confirmed"
            and re.search(r"\b(?:log[ -]?in|sign[ -]?in)\b", r["quote"], re.I)
            and not NEGATION.search(r["quote"]) for r in rows):
@@ -140,7 +152,7 @@ def find_missing(project):
     # A mention (including an exclusion or an unclear request) belongs in Review.
     # Never infer requirements from design inspiration, scratchpad notes or stale answers.
     mentions = "\n".join([project.get("original", ""), *(r["quote"] for r in rows if not r.get("visual"))])
-    handled = {r.get("suggestion") for r in rows}
+    handled = {r.get("suggestion") for r in rows} | set(project.get("dismissed", []))
     deferred = project.get("deferred_suggestions", [])
     suggestions = []
     for profile, idea in candidates:
@@ -151,5 +163,5 @@ def find_missing(project):
         handled.add(idea.key)
         suggestions.append(dict(id=idea.key, text=idea.text, field=idea.field,
                                 question=idea.question, deferred=idea.key in deferred,
-                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Customer login"))
+                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Clothing" if profile=="fashion" else "Customer login"))
     return meta, suggestions

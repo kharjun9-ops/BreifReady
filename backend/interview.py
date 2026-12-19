@@ -43,7 +43,7 @@ def question(key, field, prompt, mode="text", options=(), target=None, parent=No
 OPTIONS = {
     "Content ownership": ["Client supplies content", "Team supplies content", "Shared responsibility"],
     "Objective": ["Generate enquiries", "Sell products", "Increase bookings", "Showcase work"],
-    "Features": ["Contact form", "Search", "Booking", "Customer login", "Online payments"],
+    "Features": ["Contact form", "Search", "Booking", "Online payments", "Customer login"],
     "Deliverables": ["Landing page", "Multi-page website", "Online store"],
     "Budget": ["Fixed cap", "Flexible range", "Request a cost estimate first"],
     "Audience": ["New customers", "Returning customers", "Business buyers", "Internal team"],
@@ -68,9 +68,7 @@ def questions(project, gaps):
         queue.append(question("payment-required", "Features", "Should customers be able to pay online?",
                               "yesno", ["Yes", "No"], target=payments[0]["id"]))
     later = []
-    for followup in pending_followups(project["rows"]):
-        if followup["id"] != "payment-methods" and "Technical constraints" in project.get("not_applicable", {}):
-            continue
+    for followup in pending_followups(project["rows"], project.get("original","")):
         # Review the core request before asking about sign-in from the original wording.
         if followup["id"] == "login-method" and not any(
             r.get("question") and r["field"] == "Features" for r in rows
@@ -123,6 +121,8 @@ def questions(project, gaps):
                     excluded.add(label.casefold())
         q.update(mode="multi" if field in ("Features", "Deliverables", "Audience") else "single",
                  options=[v for v in options if v.lower() not in known.lower() and v.casefold() not in excluded])
+    for q in queue:
+        q["options"] = q["options"][:4]
     skipped = project.get("deferred", {})
     preferred = project.get("revisit")
     if preferred:
@@ -149,11 +149,16 @@ def apply_action(project, action, state):
         if key != "auto" and key not in state["finder"]["types"]:
             raise ValueError("Choose a project type from the list.")
         project["finder_type"] = key
-    elif kind in ("accept", "reject", "defer-suggestion", "revisit-suggestion"):
+    elif kind in ("dismiss", "accept", "reject", "defer-suggestion", "revisit-suggestion"):
         suggestion = next((s for s in state["suggestions"] if s["id"] == key), None)
         if not suggestion:
             raise ValueError("This suggestion is no longer available.")
         later = project.setdefault("deferred_suggestions", [])
+        if kind == "dismiss":
+            project.setdefault("dismissed", []).append(key)
+            if key in later:
+                later.remove(key)
+            return
         if kind == "defer-suggestion":
             if key in later:
                 raise ValueError("This suggestion is already saved for later.")

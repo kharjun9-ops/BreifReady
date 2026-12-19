@@ -112,7 +112,8 @@ test('booking choices reopen the right question on mobile and support deferral',
   await button('Clarify').click();
   await page.getByLabel('Booking',{exact:true}).check();
   await button('Confirm answer').click();
-  await page.getByLabel('Table reservation',{exact:true}).check();
+  await expect(page.getByText(/What kind of business is this/)).toBeVisible();
+  await page.locator('#interview-answer').fill('Restaurant table reservation');
   await button('Confirm answer').click();
   await expect(page.getByRole('heading',{name:'How should a booking be confirmed?'})).toBeFocused();
   await page.locator('.grill').screenshot({path:info.outputPath('booking-thread.png')});

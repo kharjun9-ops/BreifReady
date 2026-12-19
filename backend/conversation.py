@@ -3,6 +3,7 @@ import re
 import uuid
 
 from .followups import FOLLOW_UPS
+from .context import DOMAINS
 from .validation import add_source
 
 UNDECIDED = re.compile(
@@ -65,6 +66,8 @@ def history(project, interview):
             q = dict(q, options=[option for option in q["options"] if option != "Design files"])
             if "Design files" in turn["choices"]:
                 turn = dict(turn, choices=[], details=source["text"])
+        if len(q["options"]) > 4:
+            q = dict(q, options=list(dict.fromkeys(turn["choices"]+list(q["options"])))[:4])
         if turn.get("replaces"):
             replaced.add(turn["replaces"])
         if turn["kind"] == "defer":
@@ -160,10 +163,26 @@ def reply(project, action, state):
         note("field review", "Nothing else to add", "finish-field")
         return
 
+    # Older clients can submit an explicit booking label when the new prompt is open-ended.
+    if key == "booking-kind" and not q["options"] and len(choices)==1 and choices[0] in FOLLOW_UPS[key][3]:
+        text = (choices[0]+" "+text).strip()
+        choices = []
+    # A saved multi-select reply may include a fifth option from an older draft.
+    if previous and key=="field-Features" and "Customer login" in choices and "Customer login" not in q["options"]:
+        choices.remove("Customer login")
+        text = ("Customer login, "+text).strip(", ")
     if any(c not in q["options"] for c in choices) or (q["mode"] != "multi" and len(choices)>1):
         raise ValueError("Choose a listed answer or enter your own wording.")
     if not choices and not text:
         raise ValueError("Enter or select an answer.")
+    # A business name alone supplies context, not a booking decision.
+    if key == "booking-kind" and not q["options"] and any(
+        re.fullmatch(r"(?:an? |my |our )?(?:" + pattern + r")(?: website)?[.!]?", text, re.I)
+        for pattern in DOMAINS.values()
+    ):
+        key, field = "business-domain", "Other"
+        q = dict(q, id=key, field=field, parent=None, topic="Business type")
+        turn["question"] = q
     if key == "payment-required":
         if not choices and text.lower().strip(".! ") in ("yes", "no"):
             choices, text = [text.lower().strip(".! ").capitalize()], ""

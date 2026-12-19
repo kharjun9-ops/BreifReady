@@ -5,7 +5,7 @@ import {Scope, Scratchpad} from './Discovery';
 import type {Change} from './Discovery';
 import {Grill} from './Grill';
 import type {Question,Turn} from './Grill';
-import {Finder} from './Finder';
+import {Requirements,BriefSummary} from './Requirements';
 import type {FinderState,Suggestion} from './Finder';
 import {EvidenceLink, Review} from './Review';
 import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './Review';
@@ -168,7 +168,7 @@ function App(){
     {ready && draft && <Progress draft={draft} current={step}
       showGuide={!editing && !estimating && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
-    <section className="intake"><div className="intro"><h1>Start with the<br/><em>client’s words.</em></h1><p>Turn a project request into a draft brief, a deliverables checklist, and questions for your client.</p></div>
+    <section className="intake"><div className="intro"><h1>Every great project<br/><em>starts with clarity.</em></h1><p>Transform conversations into actionable requirements, clear deliverables and confident decisions.</p></div>
     <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
     <div className="row"><label htmlFor="original">Project request</label><button type="button" className="link" disabled={!!input} onClick={()=>{setInput(example);setIntakeMode('text')}}>Use an example</button></div>
     <textarea id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
@@ -200,19 +200,14 @@ function App(){
       saveBudget={(amount,currency)=>save('POST',{revision:draft.revision,amount,currency},'/api/budget')}
       onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
-    step==='Approve'?<Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
-      open={openDecision}/>:
+    step==='Approve'?<><BriefSummary draft={draft} edit={editor}/><button onClick={()=>navigate("Export")}>Copy or download PDF</button><Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
+      open={openDecision}/></>:
     step==='Design'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
     step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction}
       requested={jump?.step==='Clarify'?jump:undefined}/>:step==='Review'?<>
-    <div className="row"><h2>What we understood</h2><button onClick={()=>editor()}>Add decision</button></div>
-    <p>Check the details below. You can correct any item before moving on to <b>Clarify</b>.</p>
-    <Finder draft={draft} busy={busy} save={saveAction}/>
-    {['Confirmed','Unclear','Missing'].map(status=><section key={status}><h3>{status}</h3>{status==='Missing'?draft.fields.filter(f=>f.status==='Missing').map(f=><button className="item" key={f.name} onClick={()=>editor(undefined,f.name)}>{fieldLabel(f.name)}<small> Add decision →</small></button>):
-    draft.rows.filter(r=>r.status===status).map(r=><button className="item" key={r.id} onClick={()=>editor(r)}><b>{fieldLabel(r.field)}</b><span>{r.quote}</span><small>{draft.evidence[r.id]?.source} · Review →</small></button>)}
-    {(status==='Missing'?!draft.fields.some(f=>f.status==='Missing'):!draft.rows.some(r=>r.status===status))&&<small>No items</small>}</section>)}
+    <Requirements draft={draft} busy={busy} edit={editor} open={openDecision} save={saveAction} design={openVisuals}/>
     <button className="primary continue-review" onClick={()=>navigate('Clarify')}>Clarify your idea →</button></>:
     <><h2>{draft.approval.current?'Approved brief':'Draft brief'}</h2>
     <p>Revision {draft.revision}{draft.blockers.length?' · Some details still need your input':''}</p>
@@ -228,10 +223,10 @@ function App(){
       <h2 id="source-title">{step==='Describe'?'Your draft':'Original request'}</h2>
       {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
-      <PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>
+      {step!=='Review'&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
       <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
-      <Scope draft={draft} busy={busy} change={change} edit={editor}/><Scratchpad/>
+      {step!=='Review'&&<Scope draft={draft} busy={busy} change={change} edit={editor}/>}<Scratchpad/>
       </div>
     </aside></div></>}
   </main></>

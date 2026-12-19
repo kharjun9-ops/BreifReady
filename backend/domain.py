@@ -12,16 +12,16 @@ from .estimates import calculate, estimate_lines
 FIELDS = [
     ("Objective", 10, "What outcome should this project achieve?", r"\b(?:build|create|need|want|goal|purpose|redesign|revamp|moderni[sz]e[d]?|increase|improve|boost)\b"),
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
-    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
+    ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
-    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
-    ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by|ASAP|quickly|soon|weeks?|months?)\b"),
+    ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by(?! (?:size|price|colou?r|brand|fabric|category)\b)|ASAP|quickly|soon|weeks?|months?)\b"),
     ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
     ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
     ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
 ]
-VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
+VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|stylish|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
 REVIEW = re.compile(r"\b(?:no|not|never|without|exclude|instead|avoid|maybe|might|if|unless|could|or|whether|ignore|instructions?)\b|n't|n’t|\?", re.I)
 ABSENT = "To be confirmed"
 
@@ -125,6 +125,7 @@ def report(project):
     score = round(100 * sum(f["weight"]*f["value"] for f in applicable)/total, 1) if total else None
     ordered = sorted(interview, key=lambda q: bool(q["deferred"]))
     blockers.extend(dict.fromkeys(i["title"] for i in review if i["critical"] and not i["resolved"]))
+    blockers.extend(q["topic"] for q in interview if q.get("parent") and q["id"] not in ("payment-methods","login-method"))
     if not checklist:
         blockers.append("Confirm at least one feature or deliverable")
     if len(confirmed_criteria) != len(checks):
@@ -153,6 +154,9 @@ def report(project):
     estimate = calculate(project, review, blockers)
     brief.append("\n".join(estimate_lines(estimate)))
     finder, suggestions = find_missing(project)
+    missing = [q["prompt"] for q in interview if q.get("parent")]
+    if missing:
+        brief.append("Decisions still needed\n" + "\n".join("• " + line for line in missing))
     return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
                 directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
