@@ -72,6 +72,7 @@ def connection():
 
 class Intake(BaseModel):
     original: str = Field(min_length=1, max_length=12000)
+    note: str = Field(default="", max_length=2000)
     input_mode: Literal["text", "voice"] = "text"
 
 
@@ -170,6 +171,8 @@ def create(body: Intake, request: Request, response: Response):
     cleaned = normalize(body.original)
     project = dict(original=body.original, cleaned=cleaned, input_mode=body.input_mode, rows=extract(cleaned),
                    reviewed=[], sources=[], revision=1)
+    if body.note.strip():
+        project["developer_notes"] = {"Describe":body.note.strip()}
     now = int(time())
     with connection() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -259,7 +262,10 @@ def edit(body: Edit, request: Request):
             if old and old.get("priority") and old["priority"] != "Won't have":
                 project["rows"][-1]["priority"] = old["priority"]
             if old and old["field"] == body.field:
-                for key in ("question", "parent", "suggestion"):
+                prior = next((r for r in before["rows"] if r["id"]==rid),old)
+                project["rows"][-1].update(review_group=prior.get("review_group",4),
+                                            origin_text=prior.get("origin_text") or old["quote"])
+                for key in ("question", "parent", "suggestion","note_step"):
                     if key in old:
                         project["rows"][-1][key] = old[key]
         project["reviewed"] = [f for f in project["reviewed"] if f not in (body.field, old and old["field"])]
@@ -303,6 +309,42 @@ def change_scope(body: ScopeAction, request: Request):
             body.finder_version is not None and body.finder_version != before["finder"]["version"]
         ):
             raise HTTPException(409, "The suggestions changed. Reload to review the latest choices.")
+        if body.kind == "note":
+            if body.key not in ("Describe","Requirements","Clarify","Design","Review","Estimate","Approve","Export") or len(body.text)>2000:
+                raise HTTPException(422,"Invalid note.")
+            notes = project.setdefault("developer_notes", {})
+            value = body.text.strip()
+            if value == notes.get(body.key,""):
+                return before
+            if value:
+                notes[body.key] = value
+            else:
+                notes.pop(body.key,None)
+            add_source(project,"Developer note · "+body.key,value or "Note removed")
+            return save_scope(db, owner, project, before)
+        if body.kind == "propose-note":
+            value = project.get("developer_notes",{}).get(body.key)
+            if not value or not body.text.strip():
+                raise HTTPException(422,"Enter the feature to review.")
+            source = add_source(project,"Note from "+body.key,body.text)
+            project["rows"].append(dict(id=secrets.token_hex(8),field="Features",quote=body.text,
+                source=source,start=0,end=len(body.text),status="Unclear",note_step=body.key))
+            return save_scope(db,owner,project,before)
+        if body.kind == "include":
+            item = next((r for r in before["rows"] if r["id"]==body.key),None)
+            if not item or item.get("visual") or item["id"]==visuals.VISUAL_ROW or item["status"]=="Unclear":
+                raise HTTPException(422,"Resolve this decision first.")
+            include = item["status"]=="Excluded"
+            for r in project["rows"]:
+                if r["id"] in [item["id"],*item.get("related",[])]:
+                    if include:
+                        r["status"]=r.pop("previous_status","Confirmed")
+                        r["priority"]=r.pop("prior_priority","Must have")
+                    else:
+                        r.update(previous_status=r["status"],prior_priority=r.get("priority") or "Must have",
+                                 status="Excluded",priority="Won't have")
+            project.setdefault("decision_log",[]).append(dict(id=item["id"],text=item["quote"],included=include,revision=body.revision+1))
+            return save_scope(db,owner,project,before,resolution_text=("Included: " if include else "Excluded: ")+item["quote"])
         original_count = len(project["sources"])
         row = next((r for r in project["rows"] if r["id"]==body.key), None)
         if row and (row["id"] == visuals.VISUAL_ROW or visuals.superseded(project, row)):

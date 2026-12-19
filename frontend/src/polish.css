@@ -56,3 +56,24 @@
   #workspace-panel .req-line { gap:8px; }
   #source-panel { border-top:1px solid var(--line); padding-top:18px; }
 }
+
+.devnotes,.decisions>details,.signoff {
+  margin: 1rem 0;
+  padding: .9rem 1rem;
+  border: 1px solid #bdcfc4;
+  border-radius: .75rem;
+  background: #fffefa;
+  overflow-wrap: anywhere;
+}
+.devnotes summary,.decisions summary {cursor:pointer;color:#174939;font-weight:650}
+.devnotes textarea,.devnotes input {width:100%;margin:.5rem 0}
+.devnotes label,.devnotes details,.decisions small {display:block;margin-top:.65rem}
+.devnotes p {white-space:pre-wrap}
+.decisions ol {padding-left:1.4rem}
+.decisions li,.signoff>div {padding:.7rem 0;border-top:1px solid #dce6df}
+.decisions li label {display:flex;align-items:flex-start;gap:.6rem}
+.decisions li input {width:1.1rem;height:1.1rem;flex:none;accent-color:#205d47}
+.decisions li small {margin-left:1.8rem}
+.signoff>div:first-child {border:0}
+.signoff dt {font-weight:700;color:#205d47}
+.signoff dd {margin:.25rem 0 0}

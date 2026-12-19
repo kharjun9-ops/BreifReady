@@ -132,3 +132,39 @@ def test_login_paraphrases_keep_roles_and_constraints():
             'No guest login. Staff must sign in with SSO. Budget ₹30,000. Due by June 5.')
     assert normalize(text) == text.replace('Add customer login. ', '')
     assert normalize('No delivery\nAdd a menu') == 'No delivery\nAdd a menu'
+
+
+def test_consolidate_and_notes(client):
+    original = 'Jewellery. Build a website. Build a website on jewellery. Budget ₹50,000.'
+    state, _ = start(client,original)
+    assert state['original']==original
+    assert state['cleaned']=='Build a website for a jewellery business. Budget ₹50,000.'
+    assert len(state['rows'])==2
+    state=action(client,state,'note','Design',text='Add ring sizing')
+    state=client.get('/api/draft').json()
+    assert 'Design — Add ring sizing' in state['brief']
+    state=action(client,state,'propose-note','Design',text='Add ring sizing')
+    assert state['rows'][-1]['status']=='Unclear'
+    assert 'ring sizing' not in state['checklist']
+    state=action(client,state,'note','Design',text='Use gold accents')
+    assert state['developer_notes']=={'Design':'Use gold accents'}
+
+
+def test_review_switch(client):
+    state,_=start(client,'Create a website. Require login.')
+    login=next(r for r in state['rows'] if r['field']=='Features')
+    size=len(state['estimate']['items'])
+    state=action(client,state,'include',login['id'])
+    assert 'login' not in state['checklist']
+    assert len(state['estimate']['items'])<size
+    state=action(client,state,'include',login['id'])
+    assert 'login' in state['checklist']
+    assert len(state['estimate']['items'])==size
+    assert [e['included'] for e in state['decision_log']]==[False,True]
+
+
+def test_semantic_scope():
+    from backend.cleanup import unique_rows
+    rows=[dict(id=str(i),quote=q,field='Features',status='Confirmed')
+          for i,q in enumerate(['Customers can sign in','Customer login','Staff login','Wishlist','Add a wish list'])]
+    assert [r['id'] for r in unique_rows(rows)]==['0','2','3']

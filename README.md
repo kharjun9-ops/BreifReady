@@ -5,7 +5,9 @@ For the one-server local demo, setup instructions, a six-minute walkthrough, and
 
 The project overview is at `/`. **Enter workspace** opens the existing app at `/workspace`. The overview respects reduced motion. Use the workspace address to open a draft directly.
 
-Follow **Describe → Requirements → Clarify → Design → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Requirements active. Select any step to revisit it. Describe shows the saved request. Requirements shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
+Follow **Describe → Requirements → Clarify → Design → Review → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Requirements active. Select any step to revisit it. Describe shows the saved request. Requirements shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
+
+Open **Review** to include or exclude decisions before estimating. Open **Additional notes for the developer** on any step to save context in the brief. To request new work from a saved note, choose **Propose a feature from this note** and review it in Requirements. Changes after approval require a new sign-off.
 
 Select an item under **Needs clarification** to open its question or decision. Each item shows the step where you can resolve it. When only approval checks remain, the heading changes to **Pending approval decisions**. Choose the feature check to jump to the next expected result that needs review.
 

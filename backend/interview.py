@@ -161,6 +161,7 @@ def apply_action(project, action, state):
         later = project.setdefault("deferred_suggestions", [])
         if kind == "dismiss":
             project.setdefault("dismissed", []).append(key)
+            project.setdefault("dismissed_labels", {})[key] = suggestion["text"]
             if key in later:
                 later.remove(key)
             return

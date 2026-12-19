@@ -61,11 +61,12 @@ AMBIGUOUS = re.compile(r"\b(?:req|cust|pt|br|pos)\b", re.I)
 
 
 def normalize(text):
+    text = re.sub(r"\b(?:jewelry|jewellry|jewellary|jewelery)\b","jewellery",text,flags=re.I)
     for pattern, replacement in CORRECTIONS.items():
         text = re.sub(r"\b(?:" + pattern + r")\b", replacement, text, flags=re.I)
     text = re.sub(r"\b(the|a|an|my|our|for|to|and|need|want|website|login|please|I)(?:\s+\1)+\b",
                   r"\1", text, flags=re.I)
-    text = clean_request(text)
+    text = clean_request(consolidate_site(text))
     text = re.sub(r"(^|[.!?] )please ", r"\1Please ", text)
     text = re.sub(r"\b(i|we) req(?=\s)", lambda m: m[1]+" request", text, flags=re.I)
     # Only collapse equivalent standalone site requests with identical subjects.
@@ -93,3 +94,48 @@ def normalize(text):
         result.append(part)
     return "".join(part + (" " if part.endswith((".", "!", "?")) else "\n")
                    for part in result).rstrip()
+
+
+def consolidate_site(text):
+    """Merge bare industry labels only with matching generic site requests."""
+    parts = re.split(r'(?<=[.!?])\s+|\n+|,(?!\d)\s*', text)
+    bare = r'(?:build|create|make|i need) (?:a |my )?website'
+    business = r'(jewellery|bakery|restaurant|clothing|hotel|education|healthcare|fashion|photography)'
+    matches = [(i, re.fullmatch(bare+r' (?:on|for) (?:a |my )?'+business+r'(?: business)?', s.strip(' .!'), re.I))
+               for i,s in enumerate(parts)]
+    names = {m[1].lower() for _,m in matches if m}
+    if len(names)!=1:
+        return text
+    name=names.pop()
+    related=[i for i,m in matches if m or re.fullmatch(bare+'|'+name,parts[i].strip(' .!'),re.I)]
+    if len(related)<2:
+        return text
+    parts[related[0]]=f'Build a website for a {name} business.'
+    # Keep unrelated clauses separate, including exclusions and amounts.
+    return '\n'.join(s for i,s in enumerate(parts) if i not in related[1:])
+
+
+def meaning(row):
+    value = re.sub(r'\s+', ' ',row['quote'].casefold().strip(' .!'))
+    if row['field'] in ('Features','Deliverables'):
+        value = re.sub(r'^(?:please )?(?:add|include|provide|require|enable) (?:a |an )?', '',value)
+        value = re.sub(r'^(customers?|users?|staff|guests?) (?:must be able to|must|can) ',r'\1 ',value)
+        value = re.sub(r'^(customers|users|guests) ',lambda m:m[1][:-1]+' ',value)
+        value = re.sub(r'\b(?:log in|sign[ -]?in)\b','login',value)
+        value = {'saved favourites':'wishlist','wish list':'wishlist','save favourite pieces':'wishlist',
+                 'online payment':'online payments','accept online payments':'online payments',
+                 'product catalogue':'product catalog','search functionality':'search'}.get(value,value)
+        return ('scope',value)
+    return row['field'],value
+
+
+def unique_rows(rows):
+    result, seen = [], {}
+    for row in rows:
+        key = meaning(row), row['status']
+        if key in seen:
+            seen[key]['related'].append(row['id'])
+        else:
+            seen[key]=dict(row,related=[])
+            result.append(seen[key])
+    return result

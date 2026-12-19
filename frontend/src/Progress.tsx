@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {Draft} from './main';
 import './progress.css';
 
-const steps = ['Describe', 'Requirements', 'Clarify', 'Design', 'Estimate', 'Approve', 'Export'] as const;
+const steps = ['Describe', 'Requirements', 'Clarify', 'Design', 'Review', 'Estimate', 'Approve', 'Export'] as const;
 export type Step = typeof steps[number];
 
 export function fieldLabel(name:string){
@@ -28,6 +28,7 @@ function completedSteps(draft:Draft, exported:boolean):Record<Step,boolean>{
       && !draft.validation.some(issue => issue.category === 'Evidence'),
     Clarify: draft.interview.length === 0,
     Design: draft.visuals.approved || design?.status === 'Complete' || design?.status === 'Not applicable',
+    Review: !draft.blockers.length,
     Estimate: Boolean(preview.cost && preview.days && draft.estimate.status !== 'partial' &&
       (!preview.sample || budgetReviewed)),
     Approve: draft.approval.current,
@@ -51,6 +52,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
     Requirements:'Check the details and correct anything we missed.',
     Clarify:'Topics finish automatically as you answer. You can edit your replies anytime.',
     Design:'Choose a style, customise each page and save your choices.',
+    Review:'Check what belongs in your project.',
     Estimate:'Check how your choices affect cost and delivery time.',
     Approve:'Check the requirements before approving this revision.',
     Export:'Copy your brief or download a PDF to share.'

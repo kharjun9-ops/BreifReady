@@ -107,10 +107,10 @@ test('feature choices immediately update the client summary and saved scope',asy
   await expect(budget).toContainText('Budget confirmed');
   await expect(estimate).toHaveAccessibleDescription('Complete');
   await page.getByRole('button',{name:'Continue to approval'}).click();
-  await expect(page.getByRole('heading',{name:'Check your requirements'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Approve your project brief'})).toBeVisible();
   await expect(page.locator('.estimate-metrics')).toContainText('Your budget₹13,000');
   await expect(page.locator('.estimate-metrics')).toContainText('₹7,000 – ₹13,000');
-  await expect(page.getByRole('button',{name:/Approve revision/})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/Approve project brief/})).toBeDisabled();
   await page.reload();
   await estimate.click();
   await page.getByText('Optional features',{exact:true}).click();

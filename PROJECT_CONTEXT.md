@@ -473,3 +473,6 @@ Codex assisted with an English rule-based display copy for typed and reviewed vo
 Codex assisted with the Requirements step rename, local English normalization, retained raw input, revision-checked edits, clarification of ambiguous shorthand and the design gallery. The local gallery serves five concepts per set with manual paging. Ten layouts and combinations of navigation, images and styling support later sets. The library now includes hotel and portfolio photographs with sources in frontend/public/themes/unsplash-sources.txt. Unrecognised industries use a general fallback. No new paid service or migration.
 
 Verification included the frontend production build, 35 Chromium browser tests covering six business domains and the existing workflow, and 91 backend tests including the final paraphrase and line-break checks.
+
+## Decision review and developer notes
+Review sits between Design and Estimate. The server derives five review groups from evidence and interview turns. Inclusion updates use revision-checked scope actions, keep the original evidence and invalidate approval. Related equivalent rows switch together. Notes are optional per-step context in the brief. A proposed feature from a note enters Requirements as unclear. Existing drafts default to no notes or decision history.

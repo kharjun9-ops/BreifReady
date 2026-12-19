@@ -49,11 +49,11 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await expect(page.locator('.estimate-metrics')).toContainText(/22,000.*32,000/);
 
   await page.getByRole('button',{name:'Approve',exact:true}).click();
-  await expect(page.getByRole('button',{name:/Approve revision/})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/Approve project brief/})).toBeDisabled();
   await page.getByRole('button',{name:'Confirm expected result'}).click();
   await expect(page.getByText('Reviewed',{exact:true})).toBeVisible();
   await page.getByLabel(/I reviewed the requirements/).check();
-  await page.getByRole('button',{name:/Approve revision/}).click();
+  await page.getByRole('button',{name:/Approve project brief/}).click();
   await expect(page.getByText(/Revision \d+ approved on/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveAccessibleDescription('Complete');
 

@@ -7,7 +7,7 @@ test('pending items open their exact question or approval field',async({page},in
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Clarify',exact:true}).click();
   const sidebar=page.locator('aside .pending-decisions');
-  const jump=(name:RegExp)=>sidebar.getByRole('button',{name});
+  const jump=(name:RegExp)=>page.locator('.pending-decisions').getByRole('button',{name});
   await jump(/Objective.*Clarify/).click();
   await expect(page.getByRole('heading',{name:'What else would you like this project to achieve?'})).toBeFocused();
   await page.getByRole('button',{name:'Nothing else to add'}).click();
@@ -52,7 +52,7 @@ test('resolve conflict, review criteria, approve and return to draft after an ed
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Guest checkout and required registration'})).toBeVisible();
-  await expect(page.getByRole('button',{name:/Approve revision/})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/Approve project brief/})).toBeDisabled();
   await page.getByRole('button',{name:/Registration is mandatory.*Review decision/}).click();
   await expect(page.getByText('Source matched',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Exclude from scope'}).click();
@@ -70,7 +70,7 @@ test('resolve conflict, review criteria, approve and return to draft after an ed
   await page.getByText('Preview this revision').click();
   await expect(page.getByText('A guest can finish checkout without making an account.',{exact:false}).last()).toBeVisible();
   await page.getByLabel(/I reviewed the requirements/).check();
-  await page.getByRole('button',{name:/Approve revision/}).click();
+  await page.getByRole('button',{name:/Approve project brief/}).click();
   await expect(page.getByText(/Revision \d+ approved on/)).toBeVisible();
   await page.reload();
   await page.getByRole('button',{name:'Export',exact:true}).click();

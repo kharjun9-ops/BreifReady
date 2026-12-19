@@ -24,7 +24,7 @@
 .steps { display: block; margin: 18px 0 0; padding-bottom: 12px; }
 .steps ol {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   list-style: none;
   padding: 0;
   margin: 0;
@@ -81,7 +81,7 @@
   .steps { margin-top: 10px; }
   .steps ol { grid-template-columns: repeat(8, minmax(0,1fr)); row-gap: 4px; }
   .steps li { grid-column: span 2; }
-  .steps li:nth-child(5) { grid-column: 2 / span 2; }
+
   .steps li:nth-child(5)::before { display: none; }
   .steps button { font-size: .82rem; gap: 4px; }
 }

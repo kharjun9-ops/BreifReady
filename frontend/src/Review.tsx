@@ -60,13 +60,25 @@ function FindingRow({finding,draft,busy,review,edit,open}:Props&{finding:Finding
 export function Review(props:Props){
   const {draft,busy,review}=props;
   const [acknowledgedRevision,setAcknowledgedRevision]=useState<number|null>(null);
+  const [showResults]=useState(()=>draft.criteria.some(c=>c.state!=="Reviewed"));
   const acknowledged=acknowledgedRevision===draft.revision;
   const {latest,current,eligible}=draft.approval;
   return <div className="review-workspace">
-    <h2>Check your requirements</h2>
-    <p>Check the details against your request. Resolve any disagreements and confirm how each feature should work before you approve the brief.</p>
+    <h2>Approve your project brief</h2>
+    <dl className="signoff">
+      {['Objective','Features','Design'].map(field=>{
+        const values=draft.rows.filter(r=>r.field===field&&r.status==='Confirmed').map(r=>r.quote);
+        if(field==='Objective'&&!values.length)values.push(...draft.rows.filter(r=>r.site_goal&&r.status==='Confirmed').map(r=>r.quote));
+        if(field==='Features')values.push(...draft.rows.filter(r=>r.field==='Deliverables'&&r.status==='Confirmed').map(r=>r.quote));
+        return <div key={field}><dt>{field}</dt><dd>{field==='Design'&&draft.visuals.approved&&draft.visuals.slides?.length?
+          [...new Set(draft.visuals.slides.map(s=>s.theme+' · '+s.font))].join(', '):
+          values.slice(0,4).join(' · ')+(values.length>4?' + '+(values.length-4)+' more':'')||'To be confirmed'}</dd></div>
+      })}
+      <div><dt>Selected scope</dt><dd>{draft.estimate.items.length} items · {draft.estimate.preview.options.filter(o=>o.selected).map(o=>o.label).join(', ')||'Current requirements'}</dd></div>
+    </dl>
     {['Evidence','Conflict','Dependency'].map(category=>{
       const findings=draft.validation.filter(f=>f.category===category);
+      if(!findings.some(f=>!f.resolved))return null;
       return <section key={category} className="review-group">
         <h3>{category==='Conflict'?'Details that disagree':category==='Dependency'?'Decisions your features depend on':'Where the details came from'}</h3>
         {category==='Evidence'&&<p>Details matched to the original wording · {Object.values(draft.evidence).filter(e=>e.state==='linked').length}</p>}
@@ -79,7 +91,7 @@ export function Review(props:Props){
           </details>}
       </section>
     })}
-    <section className="review-group" id="criteria" tabIndex={-1}>
+    {draft.criteria.length>0&&<details open={showResults}><summary>Expected results ({draft.criteria.length})</summary><section className="review-group" id="criteria" tabIndex={-1}>
       <h3>How we’ll know it’s complete</h3>
       <p>Check or edit the result you expect for each feature. Your developer can test it after the work is built.</p>
       {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row} id={'criterion-'+c.row}>
@@ -88,7 +100,7 @@ export function Review(props:Props){
           button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
           busy={busy} save={text=>review('criterion',c.row,text)}/>
       </section>):<small>Confirmed features will appear here.</small>}
-    </section>
+    </section></details>}
     <section className="review-group final-review">
       <h3>Final approval</h3>
       <div className="row"><h4>Budget and estimate</h4><button onClick={props.estimate}>Review estimate</button></div>
@@ -104,7 +116,7 @@ export function Review(props:Props){
         <label><input type="checkbox" checked={acknowledged} disabled={!eligible||busy}
           onChange={e=>setAcknowledgedRevision(e.target.checked?draft.revision:null)}/>
           {' '}I reviewed the requirements, original wording, expected results and open questions for revision {draft.revision}.</label>
-        <button className="primary" disabled={!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve revision {draft.revision}</button>
+        <button className="primary" disabled={!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve project brief</button>
       </>}
       {latest&&!current&&<details className="review-history"><summary>Previous approval · revision {latest.revision}</summary>
         <p>Approved <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time></p>

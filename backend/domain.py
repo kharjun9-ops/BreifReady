@@ -1,5 +1,5 @@
 """Local English extraction. Persist literal evidence, leave interpretations to review."""
-from .cleanup import REQUEST, AMBIGUOUS
+from .cleanup import unique_rows, REQUEST, AMBIGUOUS
 from .directions import directions
 import re
 from .finder import find_missing
@@ -51,6 +51,10 @@ def extract(original):
         seen.add(key)
         start = original.index(quote, sentence.start())
         hits = {field: pattern for field, _, _, pattern in FIELDS if re.search(pattern, quote, re.I)}
+        if re.fullmatch(r"Build a website for a [a-z]+ business[.]?",quote,re.I):
+            rows.append(dict(id=str(len(rows)),field="Deliverables",quote=quote,start=start,
+                             end=start+len(quote),source="original",status="Confirmed",site_goal=True))
+            continue
         if not hits:
             hits["Other"] = ""
         for token in AMBIGUOUS.finditer(quote):
@@ -98,8 +102,10 @@ def extract(original):
 
 
 def report(project):
+    replaced = project.get("visuals",{}).get("resolved",{})
+    design_origins = [r["quote"] for r in project["rows"] if r["id"] in replaced]
     evidence = check_evidence(project)
-    project = dict(project, rows=[r for r in effective_rows(project, evidence) if not superseded(project, r)])
+    project = dict(project, rows=unique_rows([r for r in effective_rows(project, evidence) if not superseded(project, r)]))
     rows = active_rows(project)
     review = validate(project, evidence)
     checks = criteria(project)
@@ -112,6 +118,8 @@ def report(project):
             fields.append(dict(name=name, weight=weight, value=0, status="Not applicable", question="", reason=reason))
             continue
         matches = [r for r in rows if r["field"] == name]
+        if name == "Objective" and not matches:
+            matches = [r for r in rows if r.get("site_goal")]
         complete = (name in project["reviewed"] or name in answered) and bool(matches)
         value = 1 if complete and all(r["status"] == "Confirmed" for r in matches) else .5 if matches else 0
         if name == "Acceptance criteria" and confirmed_criteria and not matches:
@@ -140,6 +148,8 @@ def report(project):
             confirmed.extend(c["text"] for c in confirmed_criteria)
         if f.get("status") == "Not applicable":
             brief.append(f["name"] + ": Not applicable — " + f["reason"])
+        elif f["name"] == "Objective" and not confirmed and any(r.get("site_goal") and r["status"]=="Confirmed" for r in rows):
+            brief.append("Objective: See the website requirement under Deliverables.")
         elif f["name"] != "Other" or confirmed:
             brief.append(f["name"] + ": " + (" ".join(confirmed) or ABSENT))
         if f["name"] in ("Features", "Deliverables"):
@@ -178,11 +188,40 @@ def report(project):
     last = approvals[-1] if approvals else None
     current = bool(last and last["revision"] == project["revision"] and not blockers)
     estimate = calculate(project, review, blockers)
+    notes = project.get("developer_notes", {})
+    if notes:
+        brief.append("Additional notes for the developer (context only)\n" +
+                     "\n".join(f"• {step} — {note}" for step,note in notes.items()))
     brief.append("\n".join(estimate_lines(estimate)))
     finder, suggestions = find_missing(project)
     missing = [q["prompt"] for q in interview if q.get("parent") or q["field"]=="Other"]
     if missing:
         brief.append("Decisions still needed\n" + "\n".join("• " + line for line in missing))
+    sources = {s["id"]:s for s in project.get("sources", [])}
+    initial = {r["field"] for r in project["rows"] if r["source"]=="original"}
+    for row in project["rows"]:
+        source = sources.get(row["source"], {})
+        prior = source.get("turn", {}).get("original_row") or {}
+        key = row.get("question") or ""
+        if row.get("suggestion"):
+            group = 3
+        elif row.get("note_step"):
+            group = 4
+        elif (row["status"]=="Unclear" or prior.get("status")=="Unclear" or key.startswith("clarify-")
+              or key in ("booking-kind","login-audience","search-filters","notices","dashboard","payment-required")):
+            group = 1
+        elif row.get("visual") or row["id"]=="approved-visual-direction":
+            group = 1 if design_origins else 2
+            if design_origins:
+                row["origin_text"] = " · ".join(design_origins)
+        elif key and (row.get("parent") or row["field"] not in initial):
+            group = 2
+        elif key or row["source"]!="original":
+            group = 4
+        else:
+            group = 0
+        row.setdefault("review_group",group)
+        row.setdefault("origin_text",prior.get("quote") or source.get("prompt") or row.get("note_step"))
     return dict(project, cleaned=project.get("cleaned", project.get("original","")), fields=fields, score=score, evidence=evidence, validation=review,
                 directions=directions(project.get("cleaned", project.get("original",""))), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),

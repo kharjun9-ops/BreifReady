@@ -5,7 +5,8 @@ import {Scope, Scratchpad} from './Discovery';
 import type {Change} from './Discovery';
 import {Grill} from './Grill';
 import type {Question,Turn} from './Grill';
-import {Requirements,BriefSummary} from './Requirements';
+import {Notes, Decisions} from './Decisions';
+import {Requirements} from './Requirements';
 import type {FinderState,Suggestion} from './Finder';
 import {EvidenceLink, Review} from './Review';
 import type {Approval, Criterion, EvidenceCheck, Finding, ReviewAction} from './Review';
@@ -22,9 +23,9 @@ import type {Step} from './Progress';
 import {PixelRift} from './LandingEffects';
 import './polish.css';
 
-export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
+export type Row = {site_goal?:boolean;review_group?:number;origin_text?:string;suggestion?:string;priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
-export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; cleaned?:string; original:string; revision:number; rows:Row[]; fields:Field[];
+export type Draft = {decision_log?:{id:string;text:string;included:boolean;revision:number}[];developer_notes?:Record<string,string>;dismissed_labels?:Record<string,string>;directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; cleaned?:string; original:string; revision:number; rows:Row[]; fields:Field[];
   conversation:Turn[];
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
@@ -54,6 +55,7 @@ async function api(method:string, body?:unknown, path='/api/draft') {
 }
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
+  const [note,setNote]=useState('');
   const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Requirements');
   const [jump,setJump]=useState<Destination|null>(null);
   const [showProject,setShowProject]=useState(false);
@@ -101,6 +103,7 @@ function App(){
         setStep('Requirements');
         setJump(null);
         setExportedVersion(null);
+        setNote("");setInput("");
         window.scrollTo({top:0,behavior:'instant'});
       }
       setRefresh(false);
@@ -172,13 +175,14 @@ function App(){
       showGuide={!editing && !estimating && (!busy||step==='Clarify')} exported={!!version && version===exportedVersion} navigate={navigate}/>}
     {!ready?<section><h1>Opening workspace</h1><button disabled={busy} onClick={load}>Retry connection</button></section>:!draft?
     <section className="intake"><div className="intro"><h1>Every great project<br/><em>starts with clarity.</em></h1><p>Transform conversations into actionable requirements, clear deliverables and confident decisions.</p></div>
-    <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode})}}>
+    <form onSubmit={e=>{e.preventDefault();void save('POST',{original:input,input_mode:intakeMode,note})}}>
     <div className="row"><label htmlFor="original">Project request</label><button type="button" className="link" disabled={!!input} onClick={()=>{setInput(example);setIntakeMode('text')}}>Use an example</button></div>
     <textarea id="original" required maxLength={12000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Paste or type the client's original message…" rows={9}/>
     <VoiceInput id="request-transcript" disabled={busy} onUse={transcript=>{
       setInput(current=>[current.trim(),transcript].filter(Boolean).join('\n').slice(0,12000));
       setIntakeMode('voice');document.getElementById('original')?.focus();
     }}/>
+    <details className="devnotes"><summary>Additional notes for the developer</summary><label>Describe note<textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label><small>Saved when you analyse the request.</small></details>
     <div className="row"><small>{input.length.toLocaleString()} / 12,000</small><button className="primary" disabled={busy||!input.trim()}>Analyse request →</button></div><small>Local analysis · No external AI service</small></form></section>:
     <>{!estimating&&<a className="source-shortcut" href="#source-panel">{step==='Describe'?'Jump to your project features':'Jump to original request and project features'}</a>}
     <div className="workspace">
@@ -203,7 +207,8 @@ function App(){
       saveBudget={(amount,currency)=>save('POST',{revision:draft.revision,amount,currency},'/api/budget')}
       onPriority={(id,priority)=>change('priority',id,priority)}
       save={data=>save('POST',{revision:draft.revision,...data},'/api/estimate')}/>:
-    step==='Approve'?<><BriefSummary draft={draft} edit={editor}/><button onClick={()=>navigate("Export")}>Copy or download PDF</button><Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
+    step==='Review'?<Decisions draft={draft} navigate={navigate} busy={busy} save={saveAction} edit={editor}/>:
+    step==='Approve'?<><Review draft={draft} busy={busy} review={review} edit={editor} estimate={()=>navigate('Estimate')}
       open={openDecision}/></>:
     step==='Design'?<Visuals draft={draft} busy={busy}
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
@@ -218,7 +223,7 @@ function App(){
     <DownloadBrief draft={draft} onExport={()=>setExportedVersion(version)}/>
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3 id={'copy-'+k}>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button aria-describedby={'copy-'+k} disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
       draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'),k==='brief')}>Copy</button></div>
-    <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}</article>
+    <pre>{handoff?.[k]||'No pending questions.'}</pre></section>)}</>}{!editing&&<Notes key={step} step={step} draft={draft} busy={busy} save={saveAction} navigate={navigate}/>}</article>
     <aside id="source-panel" aria-labelledby={estimating?'project-toggle':'source-title'} tabIndex={-1}>
       {estimating&&<button type="button" id="project-toggle" aria-controls="project-details" aria-expanded={showProject}
         onClick={()=>setShowProject(!showProject)}>Project details and notes</button>}
@@ -238,10 +243,10 @@ function App(){
         </form>)}
       {requestText!==draft.original&&<details><summary>View original request</summary><p style={{whiteSpace:'pre-wrap'}}>{draft.original}</p></details>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
-      {step!=='Requirements'&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
+      {!['Review','Approve','Requirements'].includes(step)&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the cleaned request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
-      <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setRequestEdit(null);setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
-      {step!=='Requirements'&&<Scope draft={draft} busy={busy} change={change} edit={editor}/>}<Scratchpad/>
+      <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setNote('');setRequestEdit(null);setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
+      {!['Review','Approve','Requirements'].includes(step)&&<Scope draft={draft} busy={busy} change={change} edit={editor}/>}<Scratchpad/>
       </div>
     </aside></div></>}
   </main></>

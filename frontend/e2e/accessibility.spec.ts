@@ -30,7 +30,7 @@ test('keyboard navigation and automated accessibility checks across the workflow
   await page.getByLabel('Project request').fill('Create a website. Require customer login. The design should be modern.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await expect(page.getByRole('heading',{name:'What we understood'})).toBeVisible();
-  await expect(steps.getByRole('button')).toHaveCount(7);
+  await expect(steps.getByRole('button')).toHaveCount(8);
   await expect(current).toHaveAccessibleName('Requirements');
   await expect(steps.getByRole('button',{name:'Describe'})).toHaveAccessibleDescription('Complete');
   const score=page.getByRole('button',{name:/Project completeness/});
