@@ -36,6 +36,8 @@ def clauses(text):
 def check_evidence(project):
     sources = {"original": {"text": project.get("original", ""), "type":
                            "Reviewed request transcript" if project.get("input_mode") == "voice" else "Original request"}}
+    if project.get("cleaned", project.get("original")) != project.get("original"):
+        sources["original"] = {"text": project["cleaned"], "type": "Cleaned request"}
     original_clauses = list(clauses(sources["original"]["text"]))
     clause_starts = [part.start() for part in original_clauses]
     for item in project.get("sources", []):

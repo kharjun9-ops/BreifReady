@@ -54,7 +54,7 @@ async function api(method:string, body?:unknown, path='/api/draft') {
 }
 function App(){
   const [draft,setDraft]=useState<Draft|null>(null), [busy,setBusy]=useState(true), [ready,setReady]=useState(false);
-  const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Review');
+  const [input,setInput]=useState(''), [notice,setNotice]=useState(''), [step,setStep]=useState<Step>('Requirements');
   const [jump,setJump]=useState<Destination|null>(null);
   const [showProject,setShowProject]=useState(false);
   const [exportedVersion,setExportedVersion]=useState<string|null>(null);
@@ -80,7 +80,7 @@ function App(){
   useEffect(()=>{
     if(hasDraft&&jump){
       const section=jump.step==='Approve'?document.getElementById(jump.section):
-        jump.step==='Review'?document.getElementById('decision'):document.getElementById('current-question');
+        jump.step==='Requirements'?document.getElementById('decision'):document.getElementById('current-question');
       if(section){
         const control=section.querySelector('textarea')??section;
         control.focus({preventScroll:true});
@@ -95,10 +95,10 @@ function App(){
   async function save(method:string,body?:unknown,path='/api/draft'){
     setBusy(true);setNotice('');setFailure(false);
     try{
-      if(path==='/api/draft'&&method==='POST')setStep('Review');
+      if(path==='/api/draft'&&method==='POST')setStep('Requirements');
       setDraft(await api(method,body,path));setEditing(false);setActive(null);
       if(path.startsWith('/api/draft') && method==='DELETE'){
-        setStep('Review');
+        setStep('Requirements');
         setJump(null);
         setExportedVersion(null);
         window.scrollTo({top:0,behavior:'instant'});
@@ -132,7 +132,7 @@ function App(){
     setShowProject(false);
     setJump(target);
     setStep(next);
-    if(target?.step==='Review')editor(target.row,target.field);
+    if(target?.step==='Requirements')editor(target.row,target.field);
   }
   function openDecision(target:Destination){
     const unsaved=panel.current?.querySelector<HTMLElement>('form[data-unsaved=true]');
@@ -159,7 +159,9 @@ function App(){
   const check=active&&draft?.evidence[active.id];
   const estimating=step==='Estimate'&&!editing;
   const span=active?.source==='original'&&check?.state!=='invalid'?active:null;
-  const chars=Array.from(draft?.original??'');
+  const requestText=draft?.cleaned??draft?.original??'';
+  const chars=Array.from(requestText);
+  const [requestEdit,setRequestEdit]=useState<string|null>(null);
   const handoff = draft?.approval.current && draft.approval.latest ? draft.approval.latest : draft;
   return <><a className="skip-link" href="#main-content">Skip to main content</a><header><a href="/" className="brand workspace-home" title="BriefReady overview"><b aria-hidden="true">B</b> BriefReady</a><span>Team TechChase</span></header><main id="main-content" tabIndex={-1}>
     <div ref={noticeBox} tabIndex={-1} className={'notice'+(failure?' notice-error':'')}>
@@ -194,8 +196,8 @@ function App(){
     step==='Describe'?<>
       <h2>Your original request</h2>
       <blockquote>{draft.original}</blockquote>
-      <p>To correct a detail, select it in Review. Your original words stay here for reference.</p>
-      <button className="primary" onClick={()=>navigate('Review')}>Review project details →</button>
+      <p>To correct a detail, select it in Requirements. Your original words stay here for reference.</p>
+      <button className="primary" onClick={()=>navigate('Requirements')}>View requirements →</button>
     </>:step==='Estimate'?<Estimates key={draft.estimate.assumptions_version} draft={draft} busy={busy} navigate={navigate}
       toggle={option=>option.selected?change('remove',option.selected):change('add-feature',option.key)}
       saveBudget={(amount,currency)=>save('POST',{revision:draft.revision,amount,currency},'/api/budget')}
@@ -207,12 +209,12 @@ function App(){
       save={async (direction,confirm)=>{await save('POST',{...direction,confirm,revision:draft.revision},'/api/visuals')}}
       remove={id=>save('DELETE',undefined,'/api/visuals/uploads/'+id+'?revision='+draft.revision)}/>:
     step==='Clarify'?<Grill draft={draft} busy={busy} save={saveAction}
-      requested={jump?.step==='Clarify'?jump:undefined}/>:step==='Review'?<>
+      requested={jump?.step==='Clarify'?jump:undefined}/>:step==='Requirements'?<>
     <Requirements draft={draft} busy={busy} edit={editor} open={openDecision} save={saveAction} design={openVisuals}/>
     <button className="primary continue-review" onClick={()=>navigate('Clarify')}>Clarify your idea →</button></>:
     <><h2>{draft.approval.current?'Approved brief':'Draft brief'}</h2>
     <p>Revision {draft.revision}{draft.blockers.length?' · Some details still need your input':''}</p>
-    <div className="actions"><button onClick={()=>navigate('Review')}>Edit decisions</button><button onClick={()=>navigate('Approve')}>Check your requirements</button></div>
+    <div className="actions"><button onClick={()=>navigate('Requirements')}>Edit decisions</button><button onClick={()=>navigate('Approve')}>Check your requirements</button></div>
     <DownloadBrief draft={draft} onExport={()=>setExportedVersion(version)}/>
     {(['brief','checklist','questions'] as const).map((k,i)=><section key={k}><div className="row"><h3 id={'copy-'+k}>{['Project brief','Deliverables checklist','Client questions'][i]}</h3><button aria-describedby={'copy-'+k} disabled={!handoff?.[k]} onClick={()=>copy(k==='questions'?handoff![k]:[draft.approval.current?'Approved revision '+draft.revision:'Draft revision '+draft.revision,
       draft.blockers.length?'Blocking decisions: '+draft.blockers.join(', '):'',handoff![k]].filter(Boolean).join('\n\n'),k==='brief')}>Copy</button></div>
@@ -221,14 +223,25 @@ function App(){
       {estimating&&<button type="button" id="project-toggle" aria-controls="project-details" aria-expanded={showProject}
         onClick={()=>setShowProject(!showProject)}>Project details and notes</button>}
       <div id="project-details" hidden={estimating&&!showProject}>
-      <h2 id="source-title">{step==='Describe'?'Your draft':step==='Review'&&!editing&&draft.cleaned&&draft.cleaned!==draft.original?'Your request':'Original request'}</h2>
-      {step==='Review'&&!editing&&draft.cleaned!==draft.original&&draft.cleaned?<><blockquote>{draft.cleaned}</blockquote>
-      <details><summary>View original request</summary><p>{draft.original}</p></details></>:(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
+      <h2 id="source-title">{step==='Describe'?'Your draft':requestText!==draft.original?'Cleaned request':'Original request'}</h2>
+      {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:requestText}</blockquote>}
+      {step==='Requirements'&&!editing&&(requestEdit===null?
+        <button disabled={busy} onClick={()=>setRequestEdit(requestText)}>Edit cleaned request</button>:
+        <form onSubmit={async e=>{
+          e.preventDefault();
+          if(await save('PATCH',{revision:draft.revision,text:requestEdit},'/api/request'))setRequestEdit(null);
+        }}>
+          <label>Cleaned request<textarea maxLength={12000} rows={7} value={requestEdit} onChange={e=>setRequestEdit(e.target.value)}/></label>
+          <p>Saving updates the analysis and reopens approval. A change of design direction clears the previous page designs.</p>
+          <button className="primary" disabled={busy||!requestEdit.trim()}>Save and analyse</button>
+          <button type="button" onClick={()=>setRequestEdit(null)}>Cancel</button>
+        </form>)}
+      {requestText!==draft.original&&<details><summary>View original request</summary><p style={{whiteSpace:'pre-wrap'}}>{draft.original}</p></details>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
-      {step!=='Review'&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
-      {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
-      <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
-      {step!=='Review'&&<Scope draft={draft} busy={busy} change={change} edit={editor}/>}<Scratchpad/>
+      {step!=='Requirements'&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
+      {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the cleaned request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}
+      <button className="link" disabled={busy} onClick={()=>{if(window.confirm('Delete this draft and all of its source records?')){setRequestEdit(null);setInput('');setIntakeMode('text');void save('DELETE',undefined,'/api/draft?revision='+draft.revision)}}}>Delete draft</button>
+      {step!=='Requirements'&&<Scope draft={draft} busy={busy} change={change} edit={editor}/>}<Scratchpad/>
       </div>
     </aside></div></>}
   </main></>

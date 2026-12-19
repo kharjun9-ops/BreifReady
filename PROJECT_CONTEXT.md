@@ -467,3 +467,9 @@ Codex assisted with implementation, documentation and automated regression tests
 ### Round 3 · Intake cleanup and workspace presentation
 
 Codex assisted with an English rule-based display copy for typed and reviewed voice input, food-style ambiguity, restaurant login and optional dining ideas. Original evidence and offsets stay intact. New drafts get the updated extraction rules. Existing decisions are not silently re-extracted. The four categories remain selectable tabs. Shared styling covers the landing page, intake and all workspace steps. The burger transcript is a regression fixture rather than a production shortcut. No new dependency or migration.
+
+### Round 3 · Requirements, editable intake and contextual designs
+
+Codex assisted with the Requirements step rename, local English normalization, retained raw input, revision-checked edits, clarification of ambiguous shorthand and the design gallery. The local gallery serves five concepts per set with manual paging. Ten layouts and combinations of navigation, images and styling support later sets. The library now includes hotel and portfolio photographs with sources in frontend/public/themes/unsplash-sources.txt. Unrecognised industries use a general fallback. No new paid service or migration.
+
+Verification included the frontend production build, 35 Chromium browser tests covering six business domains and the existing workflow, and 91 backend tests including the final paraphrase and line-break checks.

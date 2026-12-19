@@ -2,6 +2,7 @@
 import re
 from .estimates import BUDGET_TERMS, ESTIMATE_FIRST, budget_plan, feature_options
 from .conversation import record, reply
+from .cleanup import AMBIGUOUS
 from .followups import BOOKING, SIGN_IN, pending_followups
 from .validation import PAYMENTS, confirmed_payments, payment_rows
 
@@ -68,7 +69,7 @@ def questions(project, gaps):
         queue.append(question("payment-required", "Features", "Should customers be able to pay online?",
                               "yesno", ["Yes", "No"], target=payments[0]["id"]))
     later = []
-    for followup in pending_followups(project["rows"], project.get("original","")):
+    for followup in pending_followups(project["rows"], project.get("cleaned", project.get("original",""))):
         # Review the core request before asking about sign-in from the original wording.
         if followup["id"] == "login-method" and not any(
             r.get("question") and r["field"] == "Features" for r in rows
@@ -76,6 +77,10 @@ def questions(project, gaps):
             later.append(followup)
         else:
             queue.append(followup)
+    for row in rows:
+        if row["field"] == "Other" and row["status"] == "Unclear" and AMBIGUOUS.fullmatch(row["quote"]):
+            queue.append(question("clarify-"+row["id"], "Other",
+                                  f'What does “{row["quote"]}” mean in this request?', target=row["id"]))
     for gap in sorted(gaps, key=lambda f: (f["name"] not in ROOTS, -f["weight"])):
         field = gap["name"]
         if field == "Design":
@@ -105,7 +110,7 @@ def questions(project, gaps):
         known = " ".join(r["quote"] for r in rows if r["field"] == field and r["status"] == "Confirmed")
         if q["target"]:
             q["prompt"] = next(g["question"] for g in gaps if g["name"] == field)
-        if field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("original", ""), re.I):
+        if field == "Objective" and re.search(r"moderni[sz]|revamp|redesign|make .* modern", project.get("cleaned", project.get("original","")), re.I):
             q["prompt"] = "What should visitors find easier to do?"
             options = ["Find information", "Get in touch", "Book a service", "Buy a product"]
         elif field == "Budget" and known:

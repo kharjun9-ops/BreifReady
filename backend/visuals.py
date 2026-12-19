@@ -51,7 +51,7 @@ class ReferenceLink(BaseModel):
 class Slide(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"\S")
     theme: str = Field(min_length=1, max_length=90, pattern=r"^[^\r\n]+$")
-    artwork: str = Field(default="", pattern=r"^(?:(?:bakery|jewellery|technology|studio|fashion|restaurant|health|education|property)-[0-9])?$")
+    artwork: str = Field(default="", pattern=r"^(?:(?:bakery|jewellery|technology|studio|fashion|restaurant|health|education|property|hotel|portfolio)-[0-9])?$")
     icon: str = Field(default="Spark", pattern="^(Spark|Sun|Heart|Diamond|Star|Orbit|Leaf)$")
     font: str = Field(pattern="^(Arial|Georgia|Verdana|Trebuchet MS|Courier New|system-ui|serif|monospace)$")
     size: int = Field(ge=14, le=26)
@@ -63,8 +63,8 @@ class Slide(BaseModel):
     weight: int = Field(default=600, ge=400, le=900)
     button: str = Field(default="", pattern="^(#[a-fA-F0-9]{6})?$")
     shape: str = Field(default="Square", pattern="^(Square|Pill|Outline)$")
-    navigation: str = Field(default="Classic", pattern="^(Classic|Centered|Compact)$")
-    composition: str = Field(default="Split", pattern="^(Split|Reverse|Full|Editorial|Play)$")
+    navigation: str = Field(default="Classic", pattern="^(Classic|Centered|Compact|Rail|Pills)$")
+    composition: str = Field(default="Split", pattern="^(Split|Reverse|Full|Editorial|Play|Masthead|Gallery|Banner|Journal|Poster)$")
     photo: int | None = Field(default=None, ge=0, le=19)
     upload: str = Field(default="", pattern="^([0-9a-f]{32})?$")
 
@@ -111,18 +111,19 @@ def superseded(project, row):
 
 
 def apply_direction(project, before, body, uploads):
-    suggestions = directions(project.get("original", ""))
+    suggestions = directions(project.get("cleaned", project.get("original","")))
     allowed = {f"{suggestions['collection']}-{i}": name for i, name in enumerate(suggestions["names"])}
     # Older drafts may still carry a general style for a newly recognized industry.
-    legacy = _match(project.get("original", ""))
+    legacy = _match(project.get("cleaned", project.get("original","")))
     allowed.update({f"{legacy['collection']}-{i}": name for i, name in enumerate(legacy["names"])})
+    saved = {(s.get("artwork"), s.get("theme")) for s in visual_view(project).get("slides", [])}
     for slide in body.slides:
         if slide.upload and (slide.upload not in body.uploads or slide.upload not in uploads):
             raise ValueError("Select an available image from this draft.")
         if slide.photo is not None and slide.photo >= (20 if slide.artwork.startswith("fashion-") else 10):
             raise ValueError("Unknown campaign photo.")
         if slide.artwork:
-            if allowed.get(slide.artwork) != slide.theme:
+            if allowed.get(slide.artwork) != slide.theme and (slide.artwork, slide.theme) not in saved:
                 raise ValueError("Select a style from this project's suggestions.")
         elif slide.theme not in {"Minimal", "Luxury", "Tech", "Corporate", "Creative"}:
             raise ValueError("Unknown page style.")

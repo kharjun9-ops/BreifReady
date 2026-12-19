@@ -7,8 +7,8 @@ test('reference selection and upload enter the handoff after design approval',as
   await page.getByLabel('Project request').fill('Build a modern website quickly.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Design',exact:true}).click();
-  await page.getByLabel('Minimalist',{exact:true}).check();
-  await page.getByLabel('Corporate',{exact:true}).check();
+  await page.getByText('Your images and design settings').click();
+
   await page.getByLabel('Upload reference image').setInputFiles({
     name:'Client screenshot.png',mimeType:'image/png',buffer:readFileSync('public/references/minimalist.png')
   });
@@ -97,7 +97,7 @@ test('speech is opt-in, transcripts are editable, and the question plays on requ
   await page.getByLabel('Edit transcript').fill('Clients can book an appointment.');
   await page.getByRole('button',{name:'Use transcript'}).click();
   await page.getByRole('button',{name:'Confirm answer'}).click();
-  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await page.getByRole('button',{name:'Requirements',exact:true}).click();
   await expect(page.locator(".requirements li").filter({hasText:"Clients can book an appointment"}).locator("summary")).toContainText("Reviewed answer transcript");
 });
 

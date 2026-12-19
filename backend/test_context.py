@@ -99,3 +99,36 @@ def test_more_specific_repeat_keeps_details(client):
                                 'Budget ₹25,000. No online payments.')
     assert not any(r['quote'].lower() == 'i need a website' for r in state['rows'])
     assert any(r['quote'] == 'gallery' for r in state['rows'])
+
+
+def test_corrected_intake_and_revision(client):
+    raw = ('I need a website for my resturant business. So build my restauraant website. '
+           'Customers must be able to log in. The design should be classy. Our budget is ₹50,000.')
+    state, _ = start(client, raw)
+    assert state['cleaned'] == ('I need a website for my restaurant business. Customers must be able '
+                                'to log in. The design should be classy. Our budget is ₹50,000.')
+    assert state['directions']['names'][0] == 'Luxury Fine Dining'
+    assert sum('website' in r['quote'] for r in state['rows']) == 1
+    assert all(e['state']!='invalid' for e in state['evidence'].values())
+    data = dict(revision=state['revision'], text='Create a modern hotel website with booking. Budget ₹40,000.')
+    updated = client.patch('/api/request', json=data).json()
+    assert updated['original']==raw and updated['directions']['collection']=='hotel'
+    assert '₹40,000' in updated['brief'] and '₹50,000' not in updated['brief']
+    assert any('Room booking' in q['options'] for q in updated['interview'])
+    assert client.patch('/api/request', json=data).status_code==409
+
+
+def test_shorthand_and_ambiguity(client):
+    state, questions = start(client, 'pls build a resto website with cust login and appt ASAP. Add POS. No card payments.')
+    assert state['cleaned'].startswith('Please build a restaurant website with customer login and appointment as soon as possible.')
+    assert any('“POS”' in q['prompt'] for q in questions.values())
+    assert 'No card payments.' in state['cleaned']
+    assert 'POS' not in state['checklist']
+
+
+def test_login_paraphrases_keep_roles_and_constraints():
+    from backend.cleanup import normalize
+    text = ('Customers must be able to log in. Add customer login. Include staff login. '
+            'No guest login. Staff must sign in with SSO. Budget ₹30,000. Due by June 5.')
+    assert normalize(text) == text.replace('Add customer login. ', '')
+    assert normalize('No delivery\nAdd a menu') == 'No delivery\nAdd a menu'

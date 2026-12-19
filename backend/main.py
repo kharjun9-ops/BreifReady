@@ -12,6 +12,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
+from .cleanup import normalize
 from .domain import FIELDS, extract, report
 from .finder import PREFERENCES as FINDER_PREFERENCES
 from . import provider
@@ -108,7 +109,7 @@ def persist(db, owner, project, revision):
 
 def save_scope(db, owner, project, before, source=None, resolution_text=None):
     # Re-evaluate dependencies using the same evidence gate as the review UI.
-    reconcile(project, effective_rows(project, check_evidence(project)), before["rows"])
+    reconcile(project, effective_rows(project, check_evidence(project)), before["rows"], before.get("cleaned"))
     revision = project["revision"]
     project["revision"] += 1
     after = report(project)
@@ -144,7 +145,7 @@ def assist(request: Request, revision: int):
     if project["revision"] != revision:
         raise HTTPException(409, "Reload the latest draft before analysis.")
     try:
-        extra = provider.candidates(project["original"])
+        extra = provider.candidates(project.get("cleaned", project["original"]))
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         raise HTTPException(502, "External analysis failed. Your local draft is saved.")
     with connection() as db:
@@ -166,7 +167,8 @@ def create(body: Intake, request: Request, response: Response):
     if not body.original.strip():
         raise HTTPException(422, "Enter a project request.")
     owner = secrets.token_urlsafe(32)
-    project = dict(original=body.original, input_mode=body.input_mode, rows=extract(body.original),
+    cleaned = normalize(body.original)
+    project = dict(original=body.original, cleaned=cleaned, input_mode=body.input_mode, rows=extract(cleaned),
                    reviewed=[], sources=[], revision=1)
     now = int(time())
     with connection() as db:
@@ -181,6 +183,51 @@ def create(body: Intake, request: Request, response: Response):
     response.set_cookie("briefready", owner, httponly=True, samesite="strict",
                         secure=uses_https(request.url.scheme, public_origin()), max_age=SESSION_SECONDS)
     return report(project)
+
+
+class RequestEdit(BaseModel):
+    revision: int
+    text: str = Field(min_length=1, max_length=12000)
+
+
+@app.patch("/api/request")
+def edit_request(body: RequestEdit, request: Request):
+    if not body.text.strip():
+        raise HTTPException(422, "Enter a request.")
+    with connection() as db:
+        owner, project = at_revision(db, request, body.revision)
+        before = report(project)
+        old = project.get("cleaned", project["original"])
+        cleaned = normalize(body.text)
+        if old == cleaned:
+            return before
+        # Keep later questionnaire answers and explicit corrections. Reuse
+        # unchanged source IDs so priorities and reviewed criteria stay linked.
+        def identity(row):
+            return row["field"], row["quote"].casefold()
+        existing = {identity(r):r for r in project["rows"] if r["source"]=="original"}
+        prior = {identity(r) for r in extract(old)}
+        rows = [r for r in project["rows"] if r["source"]!="original"]
+        for row in extract(cleaned):
+            key = identity(row)
+            if key in existing:
+                row = dict(existing[key], start=row["start"], end=row["end"], quote=row["quote"])
+            elif key in prior:
+                continue
+            else:
+                row["id"] = secrets.token_hex(8)
+                project.setdefault("not_applicable", {}).pop(row["field"], None)
+            rows.append(row)
+        add_source(project, "Previous request", old)
+        changed = prior.symmetric_difference({identity(r) for r in extract(cleaned)})
+        affected = {field for field, _ in changed}
+        project.update(rows=rows, cleaned=cleaned,
+                       reviewed=[field for field in project["reviewed"] if field not in affected])
+        if visuals.directions(old) != visuals.directions(cleaned):
+            visuals.clear_approved_direction(project)
+            if "visuals" in project:
+                project["visuals"].update(slides=[], approved=False, replaces=[])
+        return save_scope(db, owner, project, before)
 
 
 @app.patch("/api/draft")
@@ -370,7 +417,7 @@ def export_brief(request: Request, revision: int, appendix: bool = True):
                     seen.add(artwork)
                     path = REFS.parent / "themes" / (artwork + ".webp")
                     if path.is_file():
-                        images.append((slide["theme"] + " | AI-generated inspiration", path.read_bytes()))
+                        images.append((slide["theme"] + (" | Unsplash" if artwork.startswith(("hotel-", "portfolio-")) else " | AI-generated inspiration"), path.read_bytes()))
             for key, label, *_ in visuals.CATALOGUE:
                 if key in direction["assets"]:
                     path = REFS / (key + ".png")

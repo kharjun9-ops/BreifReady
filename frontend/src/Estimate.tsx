@@ -90,14 +90,14 @@ function Priorities({rows,busy,onPriority}:{rows:Row[];busy:boolean;onPriority:P
       </select>
     </label>)}
     {eligible.some(row=>row.status==='Excluded')&&
-      <small>Changing an excluded item’s priority moves it to Unclear. Confirm it in Review to include it again.</small>}
+      <small>Changing an excluded item’s priority moves it to Unclear. Confirm it in Requirements to include it again.</small>}
   </fieldset>;
 }
 
 type EstimateProps = {
   draft:Draft;
   busy:boolean;
-  navigate:(step:'Review'|'Approve')=>void;
+  navigate:(step:'Requirements'|'Approve')=>void;
   onPriority:PriorityChange;
   toggle:(option:Extra)=>Promise<void>;
   saveBudget:(amount:string,currency:string)=>Promise<boolean>;
@@ -211,8 +211,8 @@ function ClientEstimate({draft,busy,toggle,navigate,saveBudget}:BudgetProps & Pi
   const budget=<CustomerBudget draft={draft} busy={busy} saveBudget={saveBudget}/>;
   if(!items.length)return <div className="estimate-empty">
     <h2>What would you like built?</h2>
-    <p>Confirm a feature or page in Review to see an estimate.</p>
-    <button className="primary" onClick={()=>navigate('Review')}>Review project details</button>
+    <p>Confirm a feature or page in Requirements to see an estimate.</p>
+    <button className="primary" onClick={()=>navigate('Requirements')}>View requirements</button>
     {budget}
   </div>;
 

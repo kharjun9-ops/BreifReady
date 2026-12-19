@@ -4,7 +4,7 @@ import './pending.css';
 
 export type Destination =
   | {step:'Clarify'; question:string; revision:number}
-  | {step:'Review'; field:string; row?:Row}
+  | {step:'Requirements'; field:string; row?:Row}
   | {step:'Approve'; section:string};
 
 function destination(draft:Draft, name:string):Destination {
@@ -15,7 +15,7 @@ function destination(draft:Draft, name:string):Destination {
   if(finding){
     if(finding.category==='Evidence'){
       const row=draft.rows.find(r=>r.id===finding.rows[0]);
-      if(row)return {step:'Review',field:row.field,row};
+      if(row)return {step:'Requirements',field:row.field,row};
     }
     return {step:'Approve',section:'finding-'+finding.id};
   }
@@ -26,7 +26,7 @@ function destination(draft:Draft, name:string):Destination {
   // A draft without any checklist items needs a new feature or deliverable.
   const field=draft.fields.find(f=>f.name===name)?.name??
     (draft.fields.some(f=>f.name==='Features'&&f.status==='Not applicable')?'Deliverables':'Features');
-  return {step:'Review',field};
+  return {step:'Requirements',field};
 }
 
 type Props={draft:Draft; busy:boolean; open:(target:Destination)=>void; final?:boolean};

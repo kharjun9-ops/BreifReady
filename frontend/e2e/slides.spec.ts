@@ -10,7 +10,7 @@ test('customize five independent pages and hand off the saved design',async({pag
   await page.getByRole('button',{name:'Confirm answer'}).click();
   await expect(page.getByText(/Saved revision 2/)).toBeVisible();
   await page.getByRole('button',{name:/Next · Design/}).click();
-  await expect(page.locator('.presets button')).toHaveCount(4);
+  await expect(page.locator('.presets button')).toHaveCount(5);
   await page.getByRole('button',{name:/A · Minimal/}).click();
   await expect(page.getByText('Page 1 of 5')).toBeVisible();
   const preview=page.getByRole('img',{name:'Page preview'});
@@ -38,10 +38,10 @@ test('bakery suggestions, alternative art and icon persist in the approved brief
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Design',exact:true}).click();
   const style=page.getByLabel('Slide style');
-  await expect(style.locator('option:not([disabled])')).toHaveCount(4);
+  await expect(style.locator('option:not([disabled])')).toHaveCount(5);
   await expect(style).toContainText('Rustic sourdough');
   await expect(style).not.toContainText('Robotics');
-  await page.getByText('Generate 4 more').click();
+  await page.getByText('Generate more design options').click();
   await style.selectOption('bakery-5');
   await page.getByRole('combobox',{name:'Icon',exact:true}).selectOption('Sun');
   await expect(page.locator('.studio > .artwork')).toContainText('☀');
@@ -64,7 +64,7 @@ test('fashion pages retain separate images and approved colors',async({page})=>{
   const preview=page.locator('.studio > .artwork');
   await expect(preview).toContainText('Quiet Confidence');
   await expect(page.getByText('Page 1 of 5')).toBeVisible();
-  await expect(page.locator('.presets .site-nav')).toHaveCount(4);
+  await expect(page.locator('.presets .site-nav')).toHaveCount(5);
   await page.getByLabel('Button color').fill('#e5bc72');
   await page.getByRole('combobox',{name:'Button style'}).selectOption('Pill');
   await page.getByRole('combobox',{name:'Font weight'}).selectOption('700');

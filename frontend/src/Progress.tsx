@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {Draft} from './main';
 import './progress.css';
 
-const steps = ['Describe', 'Review', 'Clarify', 'Design', 'Estimate', 'Approve', 'Export'] as const;
+const steps = ['Describe', 'Requirements', 'Clarify', 'Design', 'Estimate', 'Approve', 'Export'] as const;
 export type Step = typeof steps[number];
 
 export function fieldLabel(name:string){
@@ -23,7 +23,7 @@ function completedSteps(draft:Draft, exported:boolean):Record<Step,boolean>{
     (budget?.status === 'Complete' && preview.budget.amount !== null);
   return {
     Describe: true,
-    Review: draft.fields.some(field => field.status === 'Complete')
+    Requirements: draft.fields.some(field => field.status === 'Complete')
       && !draft.rows.some(row => row.status === 'Unclear')
       && !draft.validation.some(issue => issue.category === 'Evidence'),
     Clarify: draft.interview.length === 0,
@@ -48,7 +48,7 @@ export function Progress({draft,current,exported,navigate,showGuide}:Props){
   const next = steps[steps.indexOf(current)+1];
   const guidance:Record<Step,string> = {
     Describe:'Read your original request.',
-    Review:'Check the details and correct anything we missed.',
+    Requirements:'Check the details and correct anything we missed.',
     Clarify:'Topics finish automatically as you answer. You can edit your replies anytime.',
     Design:'Choose a style, customise each page and save your choices.',
     Estimate:'Check how your choices affect cost and delivery time.',

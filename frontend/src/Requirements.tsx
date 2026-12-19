@@ -28,7 +28,8 @@ export function Requirements({draft:d,busy,edit,save,open,design}:Props){
     const unclear=row.status==='Unclear';
     const foodStyle=unclear&&row.field==='Design'&&/foodie|food[- ]/i.test(row.quote);
     const title=foodStyle?'Food-inspired theme':row.field==='Features'&&/^login$/i.test(row.quote)?'Include a login feature':row.field==='Deliverables'&&/^website$/i.test(row.quote)?'Build a website':row.field==='Objective'&&/restaurant$/i.test(row.quote)&&row.quote.split(' ').length<4?'Business · '+row.quote:row.quote;
-    const hint=foodStyle?'What should “foodie” look like? Compare food photography, colours and typography in Design.':
+    const classy=unclear&&row.field==='Design'&&/\bclassy\b/i.test(row.quote);
+    const hint=classy?'What does “classy” look like to you? Compare five design directions.':foodStyle?'What should “foodie” look like? Compare food photography, colours and typography in Design.':
       row.field==='Design'?'Which visual style feels right?':q?.prompt;
     groups[unclear?1:0].push({title,row,hint:unclear?hint:undefined,
       action:()=>row.field==='Design'&&unclear?design():q?ask(q.id):edit(row)});

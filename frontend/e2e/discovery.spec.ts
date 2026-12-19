@@ -28,7 +28,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('navigation',{name:'Project steps'})).toHaveCount(0);
     await page.getByRole('button',{name:'Use an example'}).click();
     await page.getByRole('button',{name:'Analyse request'}).click();
-    await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Review');
+    await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Requirements');
   });
 }
 

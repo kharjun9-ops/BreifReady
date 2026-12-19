@@ -47,7 +47,7 @@ function ProjectPreview(){
 
 function ChapterPreview({active}:{active:number}){
   return <div className="chapter-preview" aria-hidden="true">
-    <div className="chapter-preview-title"><span>{['Review','Clarify','Export'][active]}</span>
+    <div className="chapter-preview-title"><span>{['Requirements','Clarify','Export'][active]}</span>
       <span className="chapter-step">0{active+1} / 03</span></div>
     <div className="chapter-detail" key={active}>
       {active===0?<><span className="chapter-label">Original wording</span>

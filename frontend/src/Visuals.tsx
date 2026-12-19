@@ -79,7 +79,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
 
   return <div className="visual-workspace">
     <div className="row"><h2>Choose your design</h2><span className="review-state">{draft.visuals.approved?'Design approved':'Design draft'}</span></div>
-    <p>Explore styles based on your request or add your own inspiration. Save as inspiration to resume later, or confirm to include these choices in your brief.</p>
+    <p>Compare five directions for your request. Sample content and actions are examples. Only the design details you confirm enter your brief.</p>
     {error&&<p className="block" role="alert">{error}</p>}
     {!catalogue?<button disabled={!error} onClick={()=>setRetry(i=>i+1)}>{error?'Retry reference library':'Loading references…'}</button>:
     <form onSubmit={e=>{e.preventDefault();void save(direction,true)}}>
@@ -87,17 +87,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
         <legend>Page designs</legend>
         <Slides uploads={uploads.filter(u=>direction.uploads.includes(u.id))} draft={draft} pages={direction.slides??[]} change={pages=>update('slides',pages)}/>
       </fieldset>
-      <details open={!direction.slides?.length&&draft.directions.collection==="studio"}><summary>Optional references and design notes</summary>
-      <fieldset className="visual-section" disabled={blocked}>
-        <legend>Style references</legend>
-        <div className="reference-grid">
-          {catalogue.assets.map(asset=><label className="reference-card" key={asset.id}>
-            <img src={'/references/'+asset.id+'.png'} alt={asset.description} width={640} height={380}/>
-            <span><input type="checkbox" checked={direction.assets.includes(asset.id)}
-              onChange={()=>update('assets',changedSet(direction.assets,asset.id))}/>{asset.name}</span>
-          </label>)}
-        </div>
-      </fieldset>
+      <details open={!!uploads.length}><summary>Your images and design settings</summary>
       <fieldset className="visual-section" disabled={blocked}>
         <legend>Client references</legend>
         <small id="file-limits">PNG, JPEG, or WebP. Up to {catalogue.max_uploads} still images, 4 MB each. Attach screenshots you have permission to share.</small>
@@ -147,7 +137,7 @@ export function Visuals({draft,busy,save,remove}:{draft:Draft;busy:boolean;
           <option value="">Decide later</option>
           {Object.entries(catalogue.layouts).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select>
-        <p>What specifically should the team use from the references?</p>
+        <p>Which design details should the team keep?</p>
         <div className="attribute-list">
           {catalogue.attributes.map(attribute=><label key={attribute}>{attribute} detail
             <input type="text" value={direction.attributes[attribute]??''} maxLength={600}

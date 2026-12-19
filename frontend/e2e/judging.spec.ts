@@ -26,7 +26,7 @@ test('a judge can take one request from evidence through approved PDF', async ({
   await expect(page.getByRole('heading',{name:'Questions for later'})).toBeVisible();
 
   await page.getByRole('button',{name:'Design',exact:true}).click();
-  await page.getByLabel('Minimalist',{exact:true}).check();
+  await page.getByText('Your images and design settings').click();
   await page.getByLabel('Palette',{exact:true}).selectOption('linen');
   await page.getByLabel('Spacing detail').fill('Use generous spacing between sections');
   await page.getByLabel('The design should be modern.',{exact:true}).check();

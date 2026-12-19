@@ -28,7 +28,7 @@ EXTRA = ['Botanical', 'Paper craft', 'Ocean waves', 'Sculptural', 'Emerald marbl
 
 def _match(original):
     text = re.sub(r'\b(?:not|no|avoid|without)\s+(?:a |an )?[\w-]+', '', original.lower())
-    mood = re.search(r'\b(luxury|premium|elegant|minimal\w*|playful|vintage|modern\w*|rustic|bold|corporate|professional|dark|retro|colourful|colorful)\b', text)
+    mood = re.search(r'\b(classy|luxury|premium|elegant|minimal\w*|playful|vintage|modern\w*|rustic|bold|corporate|professional|dark|retro|colourful|colorful)\b', text)
     style = mood[1].capitalize() if mood else ''
     if style.startswith('Modern'):
         style = 'Modern'
@@ -53,6 +53,8 @@ def _match(original):
 
 # Website copy is illustrative only. It never enters the confirmed requirements.
 PROFILES = {
+    'hotel': ('Hotel', 'Rooms', 'Amenities', 'Check availability', 'Stay with us', ['Suites|Dining|Experiences']),
+    'portfolio': ('Portfolio', 'Projects', 'Studio', 'View work', 'Selected work', ['Projects|Process|Collaborations']),
     'fashion': ('Clothing', 'Shop', 'Product Details', 'Shop the collection', 'New arrivals',
                 ['Merino knit|Linen shirt|Day dress', 'Cobalt hoodie|Cargo pants|Box tee',
                  'Ivory knit|Camel coat|Silk blouse', 'Poplin shirt|City jacket|Slip dress', 'Lime knit|Blue denim|Citrus dress']),
@@ -66,6 +68,8 @@ PROFILES = {
 }
 
 INDUSTRIES = {
+    'hotel': r'hotels?|resorts?|lodging|hostels?|guesthouses?',
+    'portfolio': r'portfolio|photography|photographers?',
     'fashion': r'clothing|fashion|apparel|clothes|streetwear|menswear|womenswear|boutique|garments?|outfits?|t-shirts?',
     'restaurant': r'restaurants?|dining|caf[eé]|bistro|pizzeria|eatery|catering|food delivery',
     'health': r'health ?care|hospitals?|clinics?|doctors?|dentists?|dental|medical|physiotherapy',
@@ -91,6 +95,15 @@ def directions(original):
                           names=FASHION if key == 'fashion' else
                           [f'{name} · {label}' for name in STYLES.get(result['style'], STYLES['Modern']) + EXTRA])
             break
+    if key == 'restaurant' and result['style'] in ('Classy','Luxury'):
+        result['names'] = ['Luxury Fine Dining', 'Modern Elegance', 'Classic Bistro',
+                           'Rustic Sophistication', 'Contemporary Culinary', 'Supper Club',
+                           'Garden Terrace', 'Chef’s Journal', 'Wine Cellar', 'Private Dining']
+    elif key in ('hotel','portfolio','health','restaurant','education','property'):
+        subject = 'photography' if key=='portfolio' and 'photography' in text else PROFILES[key][0]
+        result['names'] = [f"{name} · {result['style']} {subject}".replace("  ", " ")
+                           for name in ('Signature', 'Open Space', 'Heritage', 'Natural Light', 'Spotlight',
+                                        'The Edit', 'Panorama', 'Inside Stories', 'Portrait', 'Showcase')]
     topic = result['topic']
     if key in PROFILES:
         _, section, detail, action, shelf, groups = PROFILES[key]

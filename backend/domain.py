@@ -1,5 +1,5 @@
 """Local English extraction. Persist literal evidence, leave interpretations to review."""
-from .cleanup import clean_request, REQUEST
+from .cleanup import REQUEST, AMBIGUOUS
 from .directions import directions
 import re
 from .finder import find_missing
@@ -15,14 +15,14 @@ FIELDS = [
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
     ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
-    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|classy|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
-    ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by(?! (?:size|price|colou?r|brand|fabric|category)\b)|ASAP|quickly|soon|weeks?|months?)\b"),
+    ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by(?! (?:size|price|colou?r|brand|fabric|category)\b)|as soon as possible|ASAP|quickly|soon|weeks?|months?)\b"),
     ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
     ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
     ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
 ]
-VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
+VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|classy|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|attractive|secure|fast|as soon as possible|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
 REVIEW = re.compile(r"\b(?:no|not|never|without|exclude|instead|avoid|maybe|might|if|unless|could|or|whether|ignore|instructions?)\b|n't|n’t|\?", re.I)
 ABSENT = "To be confirmed"
 
@@ -33,7 +33,7 @@ DETAILS = {
     "Deliverables": rf"\b(?:{COUNT}\s+)?(?:website|site|web app|application|report|mobile app|{COUNT}|pages?)\b",
 
     "Budget": rf"(?:up to |under |about |around |at least )?(?:{MONEY})(?:\s*(?:-|–|to)\s*(?:{MONEY}|\d[\d,]*))?",
-    "Deadline": r"\b(?:ASAP|quickly|soon|(?:by|due|within|in)\s+[^,;.]+?)(?=,|\.|$| and | with )",
+    "Deadline": r"\b(?:as soon as possible|ASAP|quickly|soon|(?:by|due|within|in)\s+[^,;.]+?)(?=,|\.|$| and | with )",
 }
 
 
@@ -53,9 +53,14 @@ def extract(original):
         hits = {field: pattern for field, _, _, pattern in FIELDS if re.search(pattern, quote, re.I)}
         if not hits:
             hits["Other"] = ""
+        for token in AMBIGUOUS.finditer(quote):
+            rows.append(dict(id=str(len(rows)), field="Other", quote=token[0],
+                             start=start+token.start(), end=start+token.end(), source="original", status="Unclear"))
         for field, pattern in hits.items():
             if field == "Features":
                 pattern = r"\b(?:customer |online |product |user )?" + pattern
+            if field == "Other" and AMBIGUOUS.search(quote):
+                continue
             parts = [quote]
             if (len(hits) > 1 or field == "Budget") and not REVIEW.search(quote):
                 if field == "Objective":
@@ -66,6 +71,15 @@ def extract(original):
                         specific = re.search(r"it should be (?:a|an) ([\w -]+?)(?: that i am making)?$", head, re.I)
                         if specific:
                             head = specific[1]
+                    business = re.fullmatch(REQUEST + r" for (?:my |our )?([\w -]+?)(?: business)?[.]?", head, re.I)
+                    if business:
+                        head = business[1]
+                    else:
+                        styled = re.fullmatch(r"(?:i want|i need|create|build) (?:a |an )?"
+                                              r"(?:classy|modern|luxury|elegant|stylish|minimal) "
+                                              r"([\w -]+?) website[.]?", head, re.I)
+                        if styled:
+                            head = styled[1]
                     parts = [goal[1] if goal else head.rstrip(".") or quote]
                 elif field in DETAILS or field in ("Features", "Design"):
                     parts = [m.group() for m in re.finditer(DETAILS.get(field, pattern), quote, re.I)] or parts
@@ -166,11 +180,11 @@ def report(project):
     estimate = calculate(project, review, blockers)
     brief.append("\n".join(estimate_lines(estimate)))
     finder, suggestions = find_missing(project)
-    missing = [q["prompt"] for q in interview if q.get("parent")]
+    missing = [q["prompt"] for q in interview if q.get("parent") or q["field"]=="Other"]
     if missing:
         brief.append("Decisions still needed\n" + "\n".join("• " + line for line in missing))
-    return dict(project, cleaned=clean_request(project.get("original","")), fields=fields, score=score, evidence=evidence, validation=review,
-                directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
+    return dict(project, cleaned=project.get("cleaned", project.get("original","")), fields=fields, score=score, evidence=evidence, validation=review,
+                directions=directions(project.get("cleaned", project.get("original",""))), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
                 interview=interview, conversation=history(project, interview), finder=finder, suggestions=suggestions,

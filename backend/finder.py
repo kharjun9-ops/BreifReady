@@ -93,7 +93,7 @@ TEMPLATES = {
 def detect(project):
     # Read the full request because extraction can shorten “online store” to “website”.
     # Confirmed edits and interview answers can also establish a project type.
-    texts = [project.get("original", "")]
+    texts = [project.get("cleaned", project.get("original",""))]
     texts.extend(r["quote"] for r in project["rows"] if r["status"] == "Confirmed"
                  and r["source"] != "original" and not r.get("suggestion")
                  and r["field"] in ("Objective", "Features", "Deliverables", "Other"))
@@ -127,13 +127,13 @@ def detect(project):
 
 def find_missing(project):
     rows = project["rows"]
-    domain = business(project.get("original",""),rows)
+    domain = business(project.get("cleaned", project.get("original","")),rows)
     selected = project.get("finder_type", "auto")
     detected = detect(project)
     profiles = list(detected) if selected == "auto" else [selected]
     meta = dict(selected=selected, detected=detected, version=project.get("finder_version", 0),
                 types={key: t.label for key, t in TEMPLATES.items()})
-    if selected == "auto" and domain=="fashion" and not selling(project.get("original",""),rows):
+    if selected == "auto" and domain=="fashion" and not selling(project.get("cleaned", project.get("original","")),rows):
         profiles = [p for p in profiles if p != "store"]
         detected.pop("store",None)
     candidates = [(key, idea) for key in profiles for idea in TEMPLATES[key].ideas]
@@ -161,7 +161,7 @@ def find_missing(project):
 
     # A mention (including an exclusion or an unclear request) belongs in Review.
     # Never infer requirements from design inspiration, scratchpad notes or stale answers.
-    mentions = "\n".join([project.get("original", ""), *(r["quote"] for r in rows if not r.get("visual"))])
+    mentions = "\n".join([project.get("cleaned", project.get("original","")), *(r["quote"] for r in rows if not r.get("visual"))])
     handled = {r.get("suggestion") for r in rows} | set(project.get("dismissed", []))
     deferred = project.get("deferred_suggestions", [])
     suggestions = []

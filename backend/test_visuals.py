@@ -109,7 +109,7 @@ def test_reviewed_speech_stays_in_normal_evidence_pipeline(client):
     ("Create a luxury jewelry shop", "jewellery"),
     ("Create a bakery website with AI chat", "bakery"),
     ("A modern website", "studio"),
-    ("I want a vintage photography website", "studio"),
+    ("I want a vintage photography website", "portfolio"),
 ])
 def test_relevant_artwork(request_text, key):
     from backend.directions import directions

@@ -31,16 +31,16 @@ test('keyboard navigation and automated accessibility checks across the workflow
   await page.getByRole('button',{name:'Analyse request'}).click();
   await expect(page.getByRole('heading',{name:'What we understood'})).toBeVisible();
   await expect(steps.getByRole('button')).toHaveCount(7);
-  await expect(current).toHaveAccessibleName('Review');
+  await expect(current).toHaveAccessibleName('Requirements');
   await expect(steps.getByRole('button',{name:'Describe'})).toHaveAccessibleDescription('Complete');
   const score=page.getByRole('button',{name:/Project completeness/});
   await score.click();
   await expect(page.locator('#score-details')).toContainText('How we’ll know it’s complete');
-  await scan(page,'Review');
+  await scan(page,'Requirements');
   await score.click();
   await steps.getByRole('button',{name:'Describe'}).click();
   await expect(page.locator('article blockquote')).toContainText('Create a website.');
-  await page.getByRole('button',{name:'Review project details'}).click();
+  await page.getByRole('button',{name:'View requirements'}).click();
   const interview=page.getByRole('button',{name:'Clarify',exact:true});
   await interview.focus();
   await page.keyboard.press('Enter');
@@ -52,7 +52,7 @@ test('keyboard navigation and automated accessibility checks across the workflow
     await page.getByRole('button',{name:view,exact:true}).click();
     await expect(page.getByRole('article',{name:view,exact:true})).toBeFocused();
     await expect(current).toHaveAccessibleName(view);
-    if(view==='Design')await expect(page.getByLabel('Minimalist',{exact:true})).toBeVisible();
+    if(view==='Design')await expect(page.getByText('Generate more design options')).toBeVisible();
     await scan(page,view);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth),view).toBeLessThanOrEqual(320);
   }

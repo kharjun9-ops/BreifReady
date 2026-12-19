@@ -5,7 +5,7 @@ For the one-server local demo, setup instructions, a six-minute walkthrough, and
 
 The project overview is at `/`. **Enter workspace** opens the existing app at `/workspace`. The overview respects reduced motion. Use the workspace address to open a draft directly.
 
-Follow **Describe → Review → Clarify → Design → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Review active. Select any step to revisit it. Describe shows the saved request. Review shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
+Follow **Describe → Requirements → Clarify → Design → Estimate → Approve → Export**. The step tracker first appears after successful analysis, with Describe checked and Requirements active. Select any step to revisit it. Describe shows the saved request. Requirements shows what BriefReady understood. Expand **Project completeness** to see the weighted breakdown from any draft step. Opening Approve lets you check the brief before you sign off. You can export a draft with open questions.
 
 Select an item under **Needs clarification** to open its question or decision. Each item shows the step where you can resolve it. When only approval checks remain, the heading changes to **Pending approval decisions**. Choose the feature check to jump to the next expected result that needs review.
 
@@ -17,7 +17,7 @@ Milestone 1 uses local, English, vocabulary-based extraction. It may miss unfami
 
 ## Forgotten Requirements Finder
 
-Open **Review** after analysing a request. Select **Confirmed** to inspect evidence or edit a decision. Use **Unclear** for ambiguous wording and **Missing** for decisions still needed. **Suggested** lists optional ideas. Choose **Add** to include one or **Dismiss** to hide it without changing scope, readiness or estimates.
+Open **Requirements** after analysing a request. Select **Confirmed** to inspect evidence or edit a decision. Use **Unclear** for ambiguous wording and **Missing** for decisions still needed. **Suggested** lists optional ideas. Choose **Add** to include one or **Dismiss** to hide it without changing scope, readiness or estimates.
 
 Open **Suggestion settings and deferred ideas** for the full Finder. The Finder compares the original wording and current decisions with local templates for online stores, bookings, portfolios and business websites. Auto can recognise multiple types. Use the project type menu to correct a match or choose a template for an unfamiliar request. This choice only filters the suggestions. The Finder also checks for missing password recovery when login is confirmed.
 
@@ -49,7 +49,7 @@ Open **Approve** to inspect evidence, resolve scope conflicts, agree on payment 
 
 Resolve blockers, preview the handoff, and approve the displayed revision. The server saves a timestamped snapshot of the reviewed scope and handoff. Scope and criterion edits require a new approval. The previous snapshot stays available in Approve, and draft copy actions identify unresolved blockers.
 
-Open **Design** in step 4 to choose visual preferences. Clarify skips design questions even when the original wording is vague. Choose any of the six original reference thumbnails created for Team TechChase with Codex assistance, add screenshots or links, and describe the specific details to carry forward. Save inspiration before deciding, or confirm the selected details to add them to Design and the handoff. The brief records reference provenance. URLs stay as links and BriefReady does not request their contents.
+Open **Design** in step 4 to compare website concepts. Use **Your images and design settings** for uploads, links and detailed preferences. Saving inspiration keeps it as a draft. Confirm the selected design to include it in the handoff. BriefReady does not fetch the contents of reference links.
 
 Reference uploads support still PNG, JPEG, and WebP images up to 4 MB. BriefReady stores a normalized image in private draft storage. Removing a selected image reopens its approved visual direction. Deleting a draft deletes its stored images. Avoid uploading confidential or third-party material without permission.
 
@@ -77,11 +77,11 @@ The interface draws on [TasteSkill 2.5.1](https://github.com/Leonxlnx/taste-skil
 
 Follow the numbered prompts from request to handoff. The steps remain available to revisit decisions. Clarify offers choices based on gaps such as booking type, redesign goal and budget flexibility. Clients can clear selections, supply custom wording or defer. Check original evidence before approving, especially for mixed requests or uncertain amounts. Existing drafts keep their saved extraction.
 
-In Design, choose one of four website mockups generated from the original request. **Generate 4 more** cycles through local combinations of layouts, palettes, type and imagery. Later sets reuse assets. Use **Previous four** to go back. Navigation, product lists, calls to action and example copy are visual suggestions only. They do not add features to the project.
+Design presents five concepts for the requested business and style. **Generate more design options** advances to another five and **Previous five** returns to the preceding set. The local generator offers up to 40 sets. Later options recombine existing images and layout elements. Example navigation, products and actions do not enter the confirmed scope.
 
 Change typography, colours, button shape, navigation, layout or icons on each page. **Add your own inspiration** uploads a private reference. Choose a selected upload under **Campaign image** to place it in a page. **Save as inspiration** saves a draft. **Confirm design details** records the settings in the brief. The PDF appendix includes the chosen reference photos. It does not reproduce the browser layout.
 
-English keyword matching runs locally. The library has 100 WebP images created with OpenAI image generation, including clothing, bakery, jewellery, technology, dining, healthcare, education, real estate and studio artwork. Other subjects use the original wording and purpose with sample artwork. No client description goes to an image service. Unfamiliar terms and mixed-industry requests may need manual correction.
+English keyword matching runs locally. The library has 100 WebP images created with OpenAI image generation, including clothing, bakery, jewellery, technology, dining, healthcare, education, real estate and studio artwork. Hotel and portfolio previews also use 20 locally stored photos under the [Unsplash license](https://unsplash.com/license). See the [source list](frontend/public/themes/unsplash-sources.txt). Other subjects use the original wording and purpose with sample artwork. No client description goes to an image service. Unfamiliar terms and mixed-industry requests may need manual correction.
 
 A confirmed numeric page count or English count from one through ten starts the corresponding number of slides, up to 30. Otherwise the editor starts with one. Rename, add or remove pages as needed. Changing a preset restyles the current page. Apply style to all pages copies the current settings while preserving page names and individual campaign images. The preview uses sample content and local fonts, which can vary by device. Check contrast when choosing colors.
 
@@ -89,6 +89,6 @@ Use Save as inspiration before leaving to resume edits later. To resolve an uncl
 
 ### Reviewing a repeated request
 
-Type or dictate a request, review any voice transcript, then choose **Analyse request**. Review displays a cleaned copy when wording changes. Expand **View original request** to compare it with the input. Evidence still refers to the original text. The local English rules handle adjacent repeated sentences and common repeated website requests. They do not rewrite every paraphrase or infer a final design from a style hint.
+Type or dictate a request and choose **Analyse request**. Local English rules correct common errors and expand recognised shorthand before analysis. Uncertain terms such as POS prompt clarification. **Edit cleaned request** updates the analysis. Use **View original request** when the text differs. The raw submission stays unchanged. Evidence offsets refer to the displayed analysis text. Changing business or design direction clears incompatible page designs and reopens approval. Check unusual wording manually.
 
 For example, try “I need a website. I need a website for my burger restaurant with login and a foodie theme.” In **Unclear**, open the visual comparison and clarify who signs in. **Missing** covers details such as the sign-in method. Menu photos, allergen labels and opening hours are optional ideas under **Suggested**. Only add the ones the client wants.

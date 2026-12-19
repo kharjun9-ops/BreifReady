@@ -34,7 +34,7 @@ test('only features and deliverables have priorities, and priority saves preserv
   await expect(feature).toHaveValue("Won't have");
   await feature.selectOption('Should have');
   await expect(feature).toHaveCount(0);
-  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await page.getByRole('button',{name:'Requirements',exact:true}).click();
   await page.locator('.category-bar button').nth(1).click();
   await expect(page.locator('article section').filter({hasText:'Unclear'})).toContainText('log in');
 });
@@ -45,7 +45,7 @@ test('save an estimate and download the current draft as a PDF',async({page},tes
   await page.getByLabel('Project request').fill('Create a website. Our budget is ₹50,000.');
   await page.getByRole('button',{name:'Analyse request'}).click();
   await page.getByRole('button',{name:'Design',exact:true}).click();
-  await page.getByLabel('Minimalist',{exact:true}).check();
+  await page.getByText('Your images and design settings').click();
   await page.getByLabel('Palette',{exact:true}).selectOption('linen');
   await page.getByLabel('Spacing detail').fill('Use wide margins around primary content.');
   await page.getByRole('button',{name:'Confirm design details'}).click();

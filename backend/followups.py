@@ -105,10 +105,10 @@ def pending_followups(rows, original=""):
                    options=options, target=None, parent=parent, topic=label)
 
 
-def reconcile(project, evidence_rows, previous):
+def reconcile(project, evidence_rows, previous, previous_text=None):
     """Retire stale answers from scope, keeping their original interview sources."""
-    original = project.get("original","")
-    before, after = branches(previous, original), branches(evidence_rows, original)
+    original = project.get("cleaned", project.get("original",""))
+    before, after = branches(previous, previous_text or original), branches(evidence_rows, original)
     changed = {key for key in FOLLOW_UPS if key not in after or before.get(key) != after[key]}
     if "booking-kind" in after and "booking-kind" in changed:
         changed.add("booking-confirmation")

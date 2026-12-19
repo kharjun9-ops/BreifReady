@@ -38,7 +38,7 @@ test('clear replies earn full credit on reload and pending checks stay open',asy
   await expect(topic('How we’ll know it’s complete')).toContainText('Partial');
   await score.click();
   await button('Design').click();
-  await page.getByLabel('Minimalist',{exact:true}).check();
+  await page.getByText('Your images and design settings').click();
   await page.getByLabel('Palette',{exact:true}).selectOption('linen');
   await button('Confirm design details').click();
   await expect(score).toContainText('95%');
