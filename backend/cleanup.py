@@ -57,7 +57,7 @@ CORRECTIONS = {
     r"i needs": "I need",
     r"customers? must able": "Customers must be able",
 }
-AMBIGUOUS = re.compile(r"\b(?:req|cust|pt|br|pos)\b", re.I)
+AMBIGUOUS = re.compile(r"\b(?:req|cust|pt|br|pos|n)\b", re.I)
 
 
 def normalize(text):
@@ -66,6 +66,13 @@ def normalize(text):
         text = re.sub(r"\b(?:" + pattern + r")\b", replacement, text, flags=re.I)
     text = re.sub(r"\b(the|a|an|my|our|for|to|and|need|want|website|login|please|I)(?:\s+\1)+\b",
                   r"\1", text, flags=re.I)
+    text = re.sub(r'(?<=[.!?])(?=[A-Z][a-z]|customers?\b|users?\b|the\b|our\b)', ' ', text)
+    text = re.sub(r'(?<=[A-Za-z])[ \t]+n[ \t]+(?=[A-Za-z])',
+                  lambda m: m[0] if re.search(r'\b(?:variable|number|parameter|letter|value|column|size|quantity|limit)$',
+                                              m.string[:m.start()],re.I) else ' and ', text)
+    text = re.sub(r'\bupload image\b(?! of)', 'upload images', text, flags=re.I)
+    text = re.sub(r'(website for (?:my |a )?([a-z]+) business)\.\s*(?:build|create) a \2(?: website)? (as soon as possible)\b',
+                  r'\1 \3', text, flags=re.I)
     text = clean_request(consolidate_site(text))
     text = re.sub(r"(^|[.!?] )please ", r"\1Please ", text)
     text = re.sub(r"\b(i|we) req(?=\s)", lambda m: m[1]+" request", text, flags=re.I)

@@ -177,14 +177,32 @@ def dependencies(project):
 def proposed_criterion(row):
     text = row["quote"]
     if NEGATION.search(text) or UNCERTAINTY.search(text):
-        return ""
+        return "Verify the agreed restriction during the walkthrough: " + text
+    outcomes = []
+    for pattern, result in (
+        ("contact form", "Visitors can submit their details and receive a confirmation. The team receives the enquiry."),
+        ("booking|appointment|reservation", "Visitors can request a time and see whether the request was received."),
+        ("availability|calendar", "Available dates are shown and unavailable slots cannot be selected."),
+        ("upload", "Users can select a file, preview it and see whether the upload succeeded."),
+        ("donation history", "Each donor can view their own previous donations."),
+        ("acknowledgement", "Each successful donation produces a confirmation for the donor."),
+        ("campaign progress", "Campaign totals reflect confirmed donations."),
+        ("search", "A search shows matching results or a clear message when nothing matches."),
+        ("gallery|catalogue|menu", "Visitors can browse the published entries and view their details."),
+        ("registration|register", "Visitors can create an account and see guidance if required details are missing."),
+        ("wishlist", "Customers can add and remove items and see their updated list."),
+    ):
+        if re.search(pattern,text,re.I):
+            outcomes.append(result)
+    if outcomes:
+        return " ".join(outcomes)
     if re.search(r"\bpassword (?:reset|recovery)\b", text, re.I):
         return "Given an existing account, when its owner completes the agreed password recovery steps, they can sign in with the new password."
     if LOGIN.search(text) and re.search(r"\b(?:log ?in|sign ?in)\b", text, re.I):
         return "Given an existing account, valid credentials allow sign-in. Invalid credentials show an error and leave the user signed out."
     if PAYMENTS.search(text):
         return "When a customer submits an agreed payment method, a successful payment is recorded once. A failed payment leaves the order unpaid."
-    return ""
+    return f"During a walkthrough, a user can complete the agreed task ({text.rstrip('.')}) and see the result or guidance if it fails."
 
 
 def criteria(project):
@@ -197,7 +215,7 @@ def criteria(project):
         source = next((s for s in project.get("sources", []) if s["id"] == stored.get("source")), None)
         approved = bool(source and stored.get("basis") == basis)
         result.append(dict(row=row["id"], requirement=row["quote"], state="Reviewed" if approved else "Review needed",
-                           text=source["text"] if source else proposed_criterion(row),
+                           text=source["text"] if approved else proposed_criterion(row),
                            source=source["id"] if approved else None))
     return result
 

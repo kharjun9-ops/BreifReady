@@ -31,7 +31,7 @@ export function Decisions({draft:d,busy,save,navigate,edit}:Props & {edit:(row:R
   }
   for(const q of d.interview){
     if(q.target||(!q.topic&&!d.fields.some(f=>f.name===q.field&&f.status==='Missing')))continue;
-    groups[['booking-kind','search-filters','dashboard','notices','login-audience'].includes(q.id)?1:2]
+    groups[['donation-kind','donation-images','booking-kind','search-filters','dashboard','notices','login-audience'].includes(q.id)?1:2]
       .push({label:q.prompt,status:'Unresolved'});
   }
   for(const issue of d.validation){

@@ -110,3 +110,5 @@
   .grill-later {justify-content:space-between; gap:4px}
   .grill-later .link {font-size:.85rem}
 }
+.question-progress {display:flex;align-items:center;gap:1rem;flex-wrap:wrap;color:#24543e;font-weight:600;margin-bottom:.75rem}
+.question-progress progress {accent-color:#205d47;height:.6rem;max-width:100%}

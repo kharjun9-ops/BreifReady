@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test';
 
-test('cursor warp, scroll chapters, and pixel rift lead to the existing workspace',async({page},info)=>{
+test('cursor warp, scroll chapters, and single fade lead to the existing workspace',async({page},info)=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'From vague ideas to clear briefs.'})).toBeVisible();
@@ -20,7 +20,7 @@ test('cursor warp, scroll chapters, and pixel rift lead to the existing workspac
 
   const enter=page.locator('.landing-close').getByRole('link',{name:'Enter workspace'});
   await enter.click();
-  await expect(page.locator('.pixel-rift')).toBeVisible();
+  await expect(page.getByLabel('Project request')).toBeFocused();
   await page.waitForURL('**/workspace');
   await expect(page.getByLabel('Project request')).toBeVisible();
   await expect(page.locator('.pixel-rift')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('mobile overview fits the viewport and keyboard entry respects reduced moti
   await page.keyboard.press('Enter');
   await page.waitForURL('**/workspace');
   await expect(page.locator('.pixel-rift')).toHaveCount(0);
-  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page.getByLabel('Project request')).toBeFocused();
   await expect(page.getByLabel('Project request')).toBeVisible();
 });
 

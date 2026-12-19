@@ -1,5 +1,6 @@
 """Adaptive questions and explicit scope transitions, independent of HTTP and providers."""
 import re
+from .context import DISCOVERY, business
 from .estimates import BUDGET_TERMS, ESTIMATE_FIRST, budget_plan, feature_options
 from .conversation import record, reply
 from .cleanup import AMBIGUOUS
@@ -128,6 +129,35 @@ def questions(project, gaps):
                  options=[v for v in options if v.lower() not in known.lower() and v.casefold() not in excluded])
     for q in queue:
         q["options"] = q["options"][:4]
+    domain = business(project.get("cleaned",project.get("original","")),rows)
+    if domain in DISCOVERY:
+        choices = dict(zip(("Objective","Features","Deliverables","Audience"),DISCOVERY[domain]))
+        visitor = {"restaurant":"diners","bakery":"bakery customers","fashion":"shoppers",
+                   "hospital":"patients","education":"students","hotel":"guests","donation":"donors",
+                   "portfolio":"potential clients","salon":"salon clients"}[domain]
+        prompts = {"Features": f"What should {visitor} be able to do?",
+                   "Objective": f"What is the main goal of the website for {visitor}?",
+                   "Deliverables": f"Which pages will {visitor} need?"}
+        for q in queue:
+            field=q["field"]
+            if q["id"].startswith("field-") and field in choices:
+                q["prompt"] = prompts.get(field,q["prompt"])
+                known = " ".join(r["quote"] for r in project["rows"]).casefold()
+                q["options"]=[v for v in choices[field] if v.casefold() not in known]
+            if q["target"] and q["id"].startswith("clarify-") and field in choices:
+                q.update(prompt="What should this requirement say?",options=[],mode="text")
+        # Leave optional technical details and test planning to the relevant steps.
+        queue = [q for q in queue if q["id"] not in ("field-Technical constraints","field-Acceptance criteria","field-Content ownership")]
+        if domain=="donation":
+            queue=[q for q in queue if q["target"] or q.get("parent") or q["field"] in ROOTS or
+                   q["field"] in ("Budget","Deadline") and any(g["name"]==q["field"] and g["status"]=="Missing" for g in gaps)]
+            queue.sort(key=lambda q: q["id"]=="donation-manager")
+            for q in queue:
+                if q["field"]=="Deadline":
+                    q["prompt"]="When do you need to launch?"
+                if q["id"]=="donation-images":
+                    q["options"]=[v for v in q["options"] if not (v=="Photos of donated items" and any(
+                        r["quote"]=="Donation type: Money" and r["status"]=="Confirmed" for r in rows))]
     skipped = project.get("deferred", {})
     preferred = project.get("revisit")
     if preferred:

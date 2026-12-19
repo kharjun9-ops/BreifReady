@@ -159,6 +159,11 @@ def find_missing(project):
            and not NEGATION.search(r["quote"]) for r in rows):
         candidates.append(("accounts", RECOVERY))
 
+    if domain=="donation" and selected=="auto":
+        candidates=[("donation",Idea("donor-history","Donation history","Can donors view their previous donations?",r"donation history|past donations")),
+                    ("donation",Idea("donor-receipt","Donation acknowledgements","Should donors receive a confirmation?",r"receipts?|acknowledgements?")),
+                    ("donation",Idea("campaign-progress","Campaign progress indicators","Should visitors see progress towards the campaign goal?",r"campaign progress|progress indicators?"))]
+
     # A mention (including an exclusion or an unclear request) belongs in Review.
     # Never infer requirements from design inspiration, scratchpad notes or stale answers.
     mentions = "\n".join([project.get("cleaned", project.get("original","")), *(r["quote"] for r in rows if not r.get("visual"))])
@@ -173,5 +178,5 @@ def find_missing(project):
         handled.add(idea.key)
         suggestions.append(dict(id=idea.key, text=idea.text, field=idea.field,
                                 question=idea.question, deferred=idea.key in deferred,
-                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Clothing" if profile=="fashion" else "Restaurant" if profile=="restaurant" else "Customer login"))
+                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Clothing" if profile=="fashion" else "Restaurant" if profile=="restaurant" else "Donations" if profile=="donation" else "Customer login"))
     return meta, suggestions

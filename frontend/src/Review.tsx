@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useId,useState} from 'react';
 import type {Draft, Row} from './main';
 import {EstimateSummary} from './Estimate';
 import type {Estimate} from './Estimate';
@@ -13,7 +13,7 @@ export type Finding = {id:string; category:string; title:string; message:string;
 export type Criterion = {row:string; requirement:string; state:string; text:string};
 export type Snapshot = {revision:number; approved_at:string; brief:string; checklist:string; questions:string; estimate?:Estimate};
 export type Approval = {current:boolean; eligible:boolean; latest:Snapshot|null};
-export type ReviewAction = (kind:'dependency'|'criterion'|'approve', key?:string, text?:string, reviewed?:boolean)=>Promise<void>;
+export type ReviewAction = (kind:'dependency'|'criterion'|'criteria'|'approve', key?:string, text?:string, reviewed?:boolean)=>Promise<boolean>;
 type Props = {draft:Draft; busy:boolean; review:ReviewAction; edit:(row:Row)=>void; open:(target:Destination)=>void; estimate:()=>void};
 
 export function EvidenceLink({check}:{check:EvidenceCheck}){
@@ -24,12 +24,13 @@ export function EvidenceLink({check}:{check:EvidenceCheck}){
   </div>
 }
 
-function DecisionForm({label, initial, button, busy, save}:{
-  label:string; initial:string; button:string; busy:boolean; save:(text:string)=>Promise<void>
+function DecisionForm({label, initial, button, busy, save, changed}:{
+  label:string; changed?:(value:boolean)=>void; initial:string; button:string; busy:boolean; save:(text:string)=>Promise<unknown>
 }){
   const [text,setText]=useState(initial);
+  const control=useId();
   return <form data-unsaved={text!==initial} onSubmit={e=>{e.preventDefault();void save(text)}}>
-    <label>{label}<textarea rows={3} value={text} maxLength={12000} onChange={e=>setText(e.target.value)}/></label>
+    <label htmlFor={control}>{label}</label><textarea id={control} rows={3} value={text} maxLength={12000} onChange={e=>{setText(e.target.value);changed?.(e.target.value!==initial)}}/>
     <button disabled={busy||!text.trim()}>{button}</button>
   </form>
 }
@@ -60,6 +61,8 @@ function FindingRow({finding,draft,busy,review,edit,open}:Props&{finding:Finding
 export function Review(props:Props){
   const {draft,busy,review}=props;
   const [acknowledgedRevision,setAcknowledgedRevision]=useState<number|null>(null);
+  const [checked,setChecked]=useState<number|null>(null);
+  const [dirty,setDirty]=useState<Set<string>>(new Set());
   const [showResults]=useState(()=>draft.criteria.some(c=>c.state!=="Reviewed"));
   const acknowledged=acknowledgedRevision===draft.revision;
   const {latest,current,eligible}=draft.approval;
@@ -93,13 +96,21 @@ export function Review(props:Props){
     })}
     {draft.criteria.length>0&&<details open={showResults}><summary>Expected results ({draft.criteria.length})</summary><section className="review-group" id="criteria" tabIndex={-1}>
       <h3>How we’ll know it’s complete</h3>
-      <p>Check or edit the result you expect for each feature. Your developer can test it after the work is built.</p>
+      <p>We’ve drafted these results for you. Edit and save any exceptions, then confirm the rest together.</p>
       {draft.criteria.length?draft.criteria.map(c=><section className="review-item" key={c.row} id={'criterion-'+c.row}>
         <div className="row"><h4>{c.requirement}</h4><span className={'review-state '+(c.state==='Reviewed'?'resolved':'critical')}>{c.state}</span></div>
         <DecisionForm key={c.state+':'+c.text} label="Expected result" initial={c.text}
           button={c.state==='Reviewed'?'Update expected result':'Confirm expected result'}
-          busy={busy} save={text=>review('criterion',c.row,text)}/>
+          changed={value=>setDirty(prev=>{const next=new Set(prev);if(value)next.add(c.row);else next.delete(c.row);return next})}
+          busy={busy} save={async text=>{if(await review('criterion',c.row,text))setDirty(prev=>{const next=new Set(prev);next.delete(c.row);return next})}}/>
       </section>):<small>Confirmed features will appear here.</small>}
+      {draft.criteria.some(c=>c.state!=="Reviewed")&&<>
+        <label><input type="checkbox" disabled={busy||dirty.size>0} checked={checked===draft.revision}
+          onChange={e=>setChecked(e.target.checked?draft.revision:null)}/> I’ve reviewed these results.</label>
+        <button disabled={busy||dirty.size>0||checked!==draft.revision}
+          onClick={()=>void review('criteria','','',true)}>Confirm all expected results</button>
+        {dirty.size>0&&<small>Save edited results before confirming the rest.</small>}
+      </>}
     </section></details>}
     <section className="review-group final-review">
       <h3>Final approval</h3>
@@ -113,10 +124,10 @@ export function Review(props:Props){
         <details><summary>Preview this revision</summary><pre>{draft.brief}</pre><h4>Deliverables checklist</h4>
           <pre>{draft.checklist}</pre>{draft.questions&&<><h4>Open questions</h4><pre>{draft.questions}</pre></>}
         </details>
-        <label><input type="checkbox" checked={acknowledged} disabled={!eligible||busy}
+        <label><input type="checkbox" checked={acknowledged} disabled={dirty.size>0||!eligible||busy}
           onChange={e=>setAcknowledgedRevision(e.target.checked?draft.revision:null)}/>
           {' '}I reviewed the requirements, original wording, expected results and open questions for revision {draft.revision}.</label>
-        <button className="primary" disabled={!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve project brief</button>
+        <button className="primary" disabled={dirty.size>0||!eligible||!acknowledged||busy} onClick={()=>void review('approve','','',true)}>Approve project brief</button>
       </>}
       {latest&&!current&&<details className="review-history"><summary>Previous approval · revision {latest.revision}</summary>
         <p>Approved <time dateTime={latest.approved_at}>{new Date(latest.approved_at).toLocaleString()}</time></p>

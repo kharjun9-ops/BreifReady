@@ -476,3 +476,6 @@ Verification included the frontend production build, 35 Chromium browser tests c
 
 ## Decision review and developer notes
 Review sits between Design and Estimate. The server derives five review groups from evidence and interview turns. Inclusion updates use revision-checked scope actions, keep the original evidence and invalidate approval. Related equivalent rows switch together. Notes are optional per-step context in the brief. A proposed feature from a note enters Requirements as unclear. Existing drafts default to no notes or decision history.
+
+## Intake and approval refinement
+Enter workspace opens the request box with one short fade and respects reduced motion. Direct navigation preserves keyboard skip-link order. Previous private notes are shown only for existing entries. Intake expands common shorthand and separates sign-in from uploads. Domain-specific Clarify prompts include conditional monetary and physical donation branches. Proposed expected results remain editable and can be confirmed together in one revision-checked transaction. Project approval is still separate.

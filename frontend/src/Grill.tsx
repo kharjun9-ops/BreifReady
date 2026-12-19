@@ -69,6 +69,7 @@ export function Grill({draft,busy,save,requested}:Props){
   const anchor=useRef<HTMLButtonElement|null>(null);
   const first=useRef(true);
   const size=draft.conversation.length;
+  const answered=draft.conversation.filter(t=>t.status==='current').length;
   const [feedback,setFeedback]=useState('');
 
   useEffect(()=>{
@@ -133,6 +134,8 @@ export function Grill({draft,busy,save,requested}:Props){
       data-editing={!!prior} data-unsaved={!!prior||!!input.details||!!input.choices.length}
       onSubmit={e=>{e.preventDefault();void submit('answer')}}>
       <div className="grill-question">
+        {!prior&&<div className="question-progress">Question {answered+1} of {answered+pending.length+deferred.length}
+          <progress aria-label="Clarification progress" value={answered+1} max={answered+pending.length+deferred.length}/></div>}
         <small>{prior?'Editing your answer':'Grill Me'} · {q.topic??fieldLabel(q.field)}</small>
         <h3 id="current-question" ref={title} tabIndex={-1}>{q.prompt}</h3>
         {row&&<blockquote>{row.quote}</blockquote>}

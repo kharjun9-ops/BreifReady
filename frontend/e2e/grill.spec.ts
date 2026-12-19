@@ -152,9 +152,11 @@ test('answer, defer, prioritise and resume the live scope',async({page})=>{
   await priority.selectOption('Could have');
   await expect(priority).toHaveValue('Could have');
   await page.getByRole('button',{name:'Project details and notes'}).click();
-  await page.getByText('Scratchpad',{exact:true}).click();
-  await page.getByLabel('Private draft notes').fill('Ask the team privately');
-  await expect(page.locator('.notes [role=status]')).toHaveText('Saved separately from scope');
+  await expect(page.getByText('Scratchpad',{exact:true})).toHaveCount(0);
+  await page.request.put('/api/note',{headers:{'X-BriefReady':'workspace'},data:{version:0,text:'Ask the team privately'}});
+  await page.reload();
+  await page.getByText('Previous private notes').click();
+  await expect(page.getByLabel('Private draft notes')).toHaveValue('Ask the team privately');
   await page.reload();
   await page.getByRole('button',{name:'Export',exact:true}).click();
   await expect(page.locator('pre').first()).toContainText('UPI');

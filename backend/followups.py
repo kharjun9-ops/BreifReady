@@ -12,6 +12,11 @@ METHOD = re.compile(r"\b(?:passwords?|passwordless|otp|one[ -]time (?:code|passw
 CONFIRMATION = re.compile(r"\b(?:instant confirmation|automatic confirmation|manual approval|staff approval|confirm automatically)\b", re.I)
 
 FOLLOW_UPS = {
+    "donation-kind": ("Donation type","What types of donations will you accept?","single",["Money","Physical items","Money and physical items"]),
+    "donation-images": ("Image purpose","What are the uploaded images for?","single",["Proof of donation","Photos of donated items","Supporting documents"]),
+    "donation-money": ("Donation payments","How will people donate money?","single",["Online payment","Bank transfer","Both methods"]),
+    "donation-items": ("Item collection","How will you collect donated items?","single",["Home pickup","Collection centre","Both methods"]),
+    "donation-manager": ("Donation management","Who will manage donation requests?","single",["Administrator","Organisation staff","Both teams"]),
     "payment-methods": ("Payment methods", "Which payment methods should customers be able to use?",
                         "multi", ["UPI", "Cards", "Net banking", "Bank transfer"]),
     "booking-kind": ("Booking type", "What should visitors be able to book?",
@@ -66,6 +71,23 @@ def branches(rows, original=""):
     known = " ".join(r["quote"] for r in roots)
     active = {}
     domain = business(original, rows)
+    if domain=="donation" and roots:
+        choice = next((r["quote"] for r in rows if r.get("question")=="donation-kind" and r["status"]=="Confirmed"),original)
+        money = re.search(r"\b(?:money|monetary|cash|financial|funds?)\b",choice,re.I)
+        items = re.search(r"\b(?:physical items|clothes|clothing|food|goods|books|toys)\b",choice,re.I)
+        if choice==original and NEGATION.search(choice):
+            # A declined donation method is not an affirmative selection.
+            money = items = None
+        if (not money and not items) or choice!=original:
+            active["donation-kind"]="donation"
+        if re.search(r"upload",features,re.I) and not re.search(r"proof of donation|donated items|supporting documents|profile (?:photo|image)",original,re.I):
+            active["donation-images"]="donation"
+        if money and not re.search("bank transfer|online payment",original,re.I):
+            active["donation-money"]="donation"
+        if items and not re.search("pickup|collection cent",original,re.I):
+            active["donation-items"]="donation"
+        if not re.search(r"(?:admin|staff|team).*manag",original,re.I):
+            active["donation-manager"]="donation"
     if confirmed_payments({"rows": roots}) and not payment_methods_known(roots):
         active["payment-methods"] = "payments"
     if BOOKING.search(features):
@@ -79,7 +101,7 @@ def branches(rows, original=""):
     if (SIGN_IN.search(features) and domain == "restaurant"
             and not re.search(r"\b(?:customers?|guests?|staff|admin|employees?)\b", original+" "+features, re.I)):
         active["login-audience"] = "restaurant-login"
-    if SIGN_IN.search(features) and not METHOD.search(known):
+    if domain!="donation" and SIGN_IN.search(features) and not METHOD.search(known):
         active["login-method"] = "login"
     evidence = known + " " + original
     for key, (trigger, decided) in RULES.items():

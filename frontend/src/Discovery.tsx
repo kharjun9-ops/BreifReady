@@ -55,7 +55,8 @@ export function Scratchpad(){
     function warn(e:BeforeUnloadEvent){if(note!==saved){e.preventDefault();e.returnValue=''}}
     window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn);
   },[note,saved]);
-  return <details className="notes"><summary>Scratchpad</summary><label htmlFor="notes">Private draft notes</label>
+  if(!saved&&!note&&version<1)return null;
+  return <details className="notes"><summary>Previous private notes</summary><label htmlFor="notes">Private draft notes</label>
     <textarea id="notes" disabled={version<0} maxLength={12000} value={note} onChange={e=>setNote(e.target.value)} rows={3}/>
     <small role="status">{error||(version<0?'Loading…':note===saved?'Saved separately from scope':'Saving…')}</small>
     {error&&<button onClick={()=>{setError('');setRetry(i=>i+1)}}>Retry</button>}</details>

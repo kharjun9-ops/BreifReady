@@ -168,3 +168,42 @@ def test_semantic_scope():
     rows=[dict(id=str(i),quote=q,field='Features',status='Confirmed')
           for i,q in enumerate(['Customers can sign in','Customer login','Staff login','Wishlist','Add a wish list'])]
     assert [r['id'] for r in unique_rows(rows)]==['0','2','3']
+
+
+def test_donation_flow_and_review(client):
+    text=('I need a website for my donation business. build a donation asap.Customers must be able '
+          'to log in n upload image. The design should be simple n professional. Our budget is ₹50,000.')
+    state, questions=start(client,text)
+    assert state['original']==text
+    assert state['cleaned']==('I need a website for my donation business as soon as possible. Customers must be able '
+                              'to log in and upload images. The design should be simple and professional. Our budget is ₹50,000.')
+    assert len([r for r in state['rows'] if r['status']=='Confirmed'])==5
+    assert list(questions)[0]=='donation-kind'
+    assert len(questions)<=5
+    assert len(state['suggestions'])==3
+    state=action(client,state,'answer','donation-kind',choices=['Physical items'])
+    ids={q['id'] for q in state['interview']}
+    assert 'donation-items' in ids and 'donation-money' not in ids
+    assert len(state['criteria'])==2 and all(c['text'] for c in state['criteria'])
+    payload=dict(kind='criteria',revision=state['revision'],reviewed=False)
+    assert client.post('/api/review',json=payload).status_code==422
+    payload['reviewed']=True
+    saved=client.post('/api/review',json=payload).json()
+    assert all(c['state']=='Reviewed' for c in saved['criteria'])
+    assert client.post('/api/review',json=payload).status_code==409
+
+
+def test_combined_and_calendar_results():
+    from backend.validation import proposed_criterion
+    result=proposed_criterion({'quote':'Contact form, Booking'})
+    assert 'enquiry' in result and 'request a time' in result
+    assert 'unavailable slots' in proposed_criterion({'quote':'Availability calendar'})
+
+
+def test_ambiguous_letter_and_specific_options(client):
+    state, questions=start(client,'Create a hospital website. Use variable n for capacity.')
+    assert 'variable n' in state['cleaned']
+    assert any('“n”' in q['prompt'] for q in questions.values())
+    assert 'patients' in questions['field-Features']['prompt']
+    assert 'Appointment requests' in questions['field-Features']['options']
+    assert 'Sell products' not in questions['field-Objective']['options']

@@ -51,9 +51,21 @@ def extract(original):
         seen.add(key)
         start = original.index(quote, sentence.start())
         hits = {field: pattern for field, _, _, pattern in FIELDS if re.search(pattern, quote, re.I)}
-        if re.fullmatch(r"Build a website for a [a-z]+ business[.]?",quote,re.I):
-            rows.append(dict(id=str(len(rows)),field="Deliverables",quote=quote,start=start,
-                             end=start+len(quote),source="original",status="Confirmed",site_goal=True))
+        site = re.fullmatch(r"(?:I need|I want|Build|Create) a website for (?:my |a |our )?[a-z]+ business( as soon as possible)?[.]?", quote, re.I)
+        if site and not REVIEW.search(quote):
+            goal = quote[:site.start(1)] if site[1] else quote
+            rows.append(dict(id=str(len(rows)),field="Deliverables",quote=goal,start=start,
+                             end=start+len(goal),source="original",status="Confirmed",site_goal=True))
+            if site[1]:
+                pos = start + site.start(1) + 1
+                rows.append(dict(id=str(len(rows)),field="Deadline",quote=site[1].strip(),start=pos,
+                                 end=pos+len(site[1].strip()),source="original",status="Unclear"))
+            continue
+        if re.fullmatch(r"(?:(?:customers?|users?|staff|donors?|visitors?) (?:must be able to|can|must) )?(?:log in|login|sign in|register) and upload (?:images?|photos?|files?|documents?)[.]?", quote, re.I):
+            for part in re.split(" and ",quote.rstrip("."),flags=re.I):
+                pos=start+quote.index(part)
+                rows.append(dict(id=str(len(rows)),field="Features",quote=part,start=pos,end=pos+len(part),
+                                 source="original",status="Confirmed"))
             continue
         if not hits:
             hits["Other"] = ""
@@ -95,6 +107,8 @@ def extract(original):
                 offset = start + quote.index(part)
                 unclear = (field == "Other" or REVIEW.search(quote) or VAGUE.search(part)
                            or (field == "Budget" and not re.search(MONEY, part, re.I)))
+                if field=="Design" and re.fullmatch(r"(?:The design should be )?simple and professional[.]?",part,re.I):
+                    unclear=False
                 rows.append(dict(id=str(len(rows)), field=field, quote=part, start=offset,
                                  end=offset+len(part), source="original",
                                  status="Unclear" if unclear else "Confirmed"))
@@ -121,6 +135,10 @@ def report(project):
         if name == "Objective" and not matches:
             matches = [r for r in rows if r.get("site_goal")]
         complete = (name in project["reviewed"] or name in answered) and bool(matches)
+        if name in ("Objective","Deliverables") and any(r.get("site_goal") for r in matches):
+            complete = True
+        if name=="Features" and any(r.get("site_goal") for r in rows) and matches:
+            complete=True
         value = 1 if complete and all(r["status"] == "Confirmed" for r in matches) else .5 if matches else 0
         if name == "Acceptance criteria" and confirmed_criteria and not matches:
             value = 1 if len(confirmed_criteria) == len(checks) else .5
@@ -208,7 +226,7 @@ def report(project):
         elif row.get("note_step"):
             group = 4
         elif (row["status"]=="Unclear" or prior.get("status")=="Unclear" or key.startswith("clarify-")
-              or key in ("booking-kind","login-audience","search-filters","notices","dashboard","payment-required")):
+              or key in ("donation-kind","donation-images","booking-kind","login-audience","search-filters","notices","dashboard","payment-required")):
             group = 1
         elif row.get("visual") or row["id"]=="approved-visual-direction":
             group = 1 if design_origins else 2

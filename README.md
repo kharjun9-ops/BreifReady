@@ -45,7 +45,7 @@ Open **Project completeness** to check the score. A budget preference alone leav
 
 ## Verification and disclosures
 
-The **Your project features** panel supports adding, editing, removing, and accepting, rejecting or deferring suggestions. The scratchpad saves independently and stays out of the interview, score, and handoff.
+The **Your project features** panel supports adding, editing, removing, and accepting, rejecting or deferring suggestions. Saved scratchpad entries remain under **Previous private notes** and stay out of the handoff. New drafts use only developer notes. In Approve, edit proposed results if needed and confirm all remaining results together.
 
 Open **Approve** to inspect evidence, resolve scope conflicts, agree on payment dependencies, and confirm observable acceptance criteria for each feature. Evidence uses zero-based Unicode code point offsets with an exclusive end. The server checks the exact quote against its stored source and flags common contextual cues in the original request. The rules cover common wording and still need human review for unfamiliar phrasing or project types.
 

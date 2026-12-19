@@ -27,7 +27,7 @@ export function Requirements({draft:d,busy,edit,save,open,design}:Props){
     const q=d.interview.find(q=>q.target===row.id);
     const unclear=row.status==='Unclear';
     const foodStyle=unclear&&row.field==='Design'&&/foodie|food[- ]/i.test(row.quote);
-    const title=foodStyle?'Food-inspired theme':row.field==='Features'&&/^login$/i.test(row.quote)?'Include a login feature':row.field==='Deliverables'&&/^website$/i.test(row.quote)?'Build a website':row.field==='Objective'&&/restaurant$/i.test(row.quote)&&row.quote.split(' ').length<4?'Business · '+row.quote:row.quote;
+    const title=row.field==='Features'&&/^upload /i.test(row.quote)?'Allow users to '+row.quote.toLowerCase():foodStyle?'Food-inspired theme':row.field==='Features'&&/^login$/i.test(row.quote)?'Include a login feature':row.field==='Deliverables'&&/^website$/i.test(row.quote)?'Build a website':row.field==='Objective'&&/restaurant$/i.test(row.quote)&&row.quote.split(' ').length<4?'Business · '+row.quote:row.quote;
     const classy=unclear&&row.field==='Design'&&/\bclassy\b/i.test(row.quote);
     const hint=classy?'What does “classy” look like to you? Compare five design directions.':foodStyle?'What should “foodie” look like? Compare food photography, colours and typography in Design.':
       row.field==='Design'?'Which visual style feels right?':q?.prompt;
@@ -38,8 +38,8 @@ export function Requirements({draft:d,busy,edit,save,open,design}:Props){
     if(q.target)continue;
     const field=d.fields.find(f=>f.name===q.field);
     if(!q.topic&&field?.status!=='Missing')continue;
-    const ambiguous=['login-audience','booking-kind','search-filters','dashboard','notices'].includes(q.id);
-    groups[ambiguous?1:2].push({title:q.topic??fieldLabel(q.field),hint:q.prompt,action:()=>ask(q.id)});
+    const ambiguous=['donation-kind','donation-images','login-audience','booking-kind','search-filters','dashboard','notices'].includes(q.id);
+    groups[ambiguous?1:2].push({title:q.id.startsWith('donation-')?q.prompt:q.topic??fieldLabel(q.field),hint:q.id.startsWith('donation-')?undefined:q.prompt,action:()=>ask(q.id)});
   }
   for(const issue of d.validation){
     if(issue.resolved||d.interview.some(q=>q.id===issue.id))continue;

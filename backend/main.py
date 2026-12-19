@@ -365,7 +365,7 @@ def change_scope(body: ScopeAction, request: Request):
 
 class ReviewAction(BaseModel):
     revision: int
-    kind: Literal["dependency", "criterion", "approve"]
+    kind: Literal["dependency", "criterion", "criteria", "approve"]
     key: str = Field(default="", max_length=100)
     text: str = Field(default="", max_length=12000)
     reviewed: bool = False
@@ -376,6 +376,16 @@ def review_scope(body: ReviewAction, request: Request):
     with connection() as db:
         owner, project = at_revision(db, request, body.revision)
         state = report(project)
+        if body.kind == "criteria":
+            pending = [c for c in state["criteria"] if c["state"]!="Reviewed"]
+            if not body.reviewed or not pending:
+                raise HTTPException(422,"Review the expected results first.")
+            rows = {r["id"]:r for r in project["rows"]}
+            for item in pending:
+                rid = item["row"]
+                source = add_source(project,"Reviewed acceptance criterion",item["text"])
+                project.setdefault("criteria_decisions",{})[rid] = dict(basis=scope_signature(rows[rid]),source=source)
+            return save_scope(db,owner,project,state,source)
         if body.kind == "approve":
             if not body.reviewed or not state["approval"]["eligible"]:
                 raise HTTPException(422, "Check the brief and resolve the required decisions before you approve it.")

@@ -2,6 +2,7 @@
 import re
 
 DOMAINS = {
+    'donation': r'donations?|charity|fundraising|nonprofit',
     'bakery': r'bakery|bakeries|bakers?',
     'fashion': r'clothes|clothing|apparel|fashion|tailor(?:ing)?|boutique|garments?',
     'restaurant': r'restaurants?|dining|bistro|café|cafe|pizzeria',
@@ -12,6 +13,7 @@ DOMAINS = {
     'portfolio': r'portfolio|photographer|photography',
 }
 BOOKINGS = {
+    'donation': ['Donation pickup','Drop-off slot','Volunteer session'],
     'bakery': ['Cake tasting','Custom order consultation','Collection slot'],
     'fashion': ['Tailoring appointments','Personal styling sessions','In-store fittings','Measurement appointments'],
     'restaurant': ['Table reservation','Private dining','Event booking','Group reservation'],
@@ -41,6 +43,8 @@ def business(original, rows):
         if matches:
             domain = matches[0] if len(matches)==1 else ''
             break
+    if re.search(r"\b(?:donation (?:business|website|platform)|website for (?:my |a )?donations?)\b",original,re.I):
+        return "donation"
     return domain
 
 
@@ -53,6 +57,20 @@ def selling(original, rows):
         if re.search(STORE,text,re.I):
             return True
     return False
+
+
+# Keep the main prompts short. Always allow a custom answer.
+DISCOVERY = {
+    "donation": (["Collect donations","Share campaigns"],["Donation form","Campaign updates"],["Campaigns","How to donate","Contact"],["Donors","Volunteers"]),
+    "restaurant": (["Show the menu","Take reservations","Accept orders"],["Menu","Table reservations","Online ordering"],["Menu","Location","Opening hours"],["Diners","Takeaway customers"]),
+    "bakery": (["Show baked goods","Take orders"],["Cake catalogue","Custom cake requests","Pickup orders"],["Products","Custom cakes","Visit us"],["Local customers","Event planners"]),
+    "fashion": (["Show collections","Sell clothing"],["Product catalogue","Size guide","Wishlist"],["Collections","Size guide","Contact"],["Shoppers","Wholesale buyers"]),
+    "hotel": (["Show rooms","Take reservations"],["Room availability","Room booking","Guest enquiries"],["Rooms","Amenities","Location"],["Guests","Business travellers"]),
+    "hospital": (["Help patients find care","Take appointments"],["Doctor directory","Appointment requests"],["Doctors","Departments","Contact"],["Patients","Caregivers"]),
+    "education": (["Show courses","Accept applications"],["Course search","Application form"],["Courses","Admissions","Contact"],["Students","Parents"]),
+    "portfolio": (["Showcase work","Find clients"],["Project gallery","Contact form"],["Work","About","Contact"],["Clients","Recruiters"]),
+    "salon": (["Show services","Take appointments"],["Price list","Appointment booking"],["Services","Gallery","Location"],["New clients","Returning clients"]),
+}
 
 
 def contextual(key, domain, rows, prompt, options):
