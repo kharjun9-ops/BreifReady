@@ -24,6 +24,8 @@ FOLLOW_UPS = {
 
 
 FOLLOW_UPS.update({
+    "login-audience": ("Login access", "Who needs to sign in?", "single",
+                       ["Customers", "Staff", "Both customers and staff"]),
     "search-filters": ("Search filters","How should customers search?","multi",[]),
     "catalogue": ("Product information","Which product details should shoppers see?","multi",["Photos","Sizes and colours","Prices","Stock availability"]),
     "checkout": ("Checkout","How should customers complete their order?","single",["Pay online","Cash on delivery","Pay on collection","Request an invoice"]),
@@ -74,6 +76,9 @@ def branches(rows, original=""):
             active["booking-kind"] = "booking-" + domain
         if (specific or answer) and not CONFIRMATION.search(known):
             active["booking-confirmation"] = specific.group().casefold() if specific else answer["source"]
+    if (SIGN_IN.search(features) and domain == "restaurant"
+            and not re.search(r"\b(?:customers?|guests?|staff|admin|employees?)\b", original+" "+features, re.I)):
+        active["login-audience"] = "restaurant-login"
     if SIGN_IN.search(features) and not METHOD.search(known):
         active["login-method"] = "login"
     evidence = known + " " + original

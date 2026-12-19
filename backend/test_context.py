@@ -68,3 +68,34 @@ def test_business_alone_does_not_resolve_booking(client):
     assert 'Table reservation' not in state['brief']
     question = next(q for q in state['interview'] if q['id']=='booking-kind')
     assert 'Doctor consultation' in question['options']
+
+
+@pytest.mark.parametrize("mode", ["text", "voice"])
+def test_food_theme_and_noisy_intake(client, mode):
+    original = ("I want a website from my restaurant it should be a burger restaurant "
+                "that I am making I want you to make a website and add login credential "
+                "and i want theme to be foodie related")
+    state = client.post('/api/draft', json=dict(original=original, input_mode=mode)).json()
+    assert state['original'] == original
+    assert state['cleaned'] == 'I want a website for my burger restaurant with login and a food-inspired theme'
+    assert {r['quote'] for r in state['rows'] if r['status']=='Confirmed'} == {'burger restaurant','login','website'}
+    assert any(r['field']=='Design' and r['status']=='Unclear' for r in state['rows'])
+    assert any(q['id']=='login-audience' for q in state['interview'])
+    assert {'dining-menu','diet','specials'} <= {s['id'] for s in state['suggestions']}
+    assert 'foodie related' not in state['checklist']
+
+
+def test_cleanup_retains_qualifications(client):
+    original = 'I want a website. I want a website. No delivery. Budget ₹24,000. Launch by May 2.'
+    state, _ = start(client, original)
+    assert state['cleaned'] == original.replace('I want a website. ', '', 1)
+    assert state['original']==original
+
+
+def test_more_specific_repeat_keeps_details(client):
+    state, _ = start(client, 'I need a website. I need a website for my bakery with a gallery. '
+                     'Budget ₹25,000. No online payments. I need a website.')
+    assert state['cleaned'] == ('I need a website for my bakery with a gallery. '
+                                'Budget ₹25,000. No online payments.')
+    assert not any(r['quote'].lower() == 'i need a website' for r in state['rows'])
+    assert any(r['quote'] == 'gallery' for r in state['rows'])

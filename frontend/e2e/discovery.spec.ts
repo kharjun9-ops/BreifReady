@@ -31,3 +31,23 @@ for (const width of [390, 1440]) {
     await expect(page.locator('[aria-current="step"]')).toHaveAccessibleName('Review');
   });
 }
+
+test('restaurant review keeps the original and clarifies theme and login access',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace');
+  const original='I want a website from my restaurant it should be a burger restaurant that I am making I want you to make a website and add login credential and i want theme to be foodie related';
+  await page.getByLabel('Project request').fill(original);
+  await page.getByRole('button',{name:'Analyse request'}).click();
+  await expect(page.locator('#source-panel blockquote')).toHaveText('I want a website for my burger restaurant with login and a food-inspired theme');
+  await page.getByText('View original request',{exact:true}).click();
+  await expect(page.locator('#project-details details p').first()).toHaveText(original);
+  const review=page.locator('.requirements');
+  await expect(review.locator('ol li')).toHaveCount(3);
+  await review.getByRole('button',{name:'Suggested (6)'}).click();
+  await expect(review.getByText('Menu with photos and prices',{exact:true}).first()).toBeVisible();
+  await review.getByRole('button',{name:'Unclear (2)'}).click();
+  await expect(review.getByText('Food-inspired theme',{exact:true})).toBeVisible();
+  await review.getByRole('button',{name:'Clarify Login access'}).click();
+  await expect(page.getByRole('heading',{name:'Who needs to sign in?'})).toBeVisible();
+  await expect(page.getByText('Both customers and staff',{exact:true})).toBeVisible();
+});

@@ -26,14 +26,18 @@ export function Requirements({draft:d,busy,edit,save,open,design}:Props){
     seen.add(key);
     const q=d.interview.find(q=>q.target===row.id);
     const unclear=row.status==='Unclear';
-    groups[unclear?1:0].push({title:row.quote,row,hint:unclear?(row.field==='Design'?'Which visual style feels right?':q?.prompt):undefined,
+    const foodStyle=unclear&&row.field==='Design'&&/foodie|food[- ]/i.test(row.quote);
+    const title=foodStyle?'Food-inspired theme':row.field==='Features'&&/^login$/i.test(row.quote)?'Include a login feature':row.field==='Deliverables'&&/^website$/i.test(row.quote)?'Build a website':row.field==='Objective'&&/restaurant$/i.test(row.quote)&&row.quote.split(' ').length<4?'Business · '+row.quote:row.quote;
+    const hint=foodStyle?'What should “foodie” look like? Compare food photography, colours and typography in Design.':
+      row.field==='Design'?'Which visual style feels right?':q?.prompt;
+    groups[unclear?1:0].push({title,row,hint:unclear?hint:undefined,
       action:()=>row.field==='Design'&&unclear?design():q?ask(q.id):edit(row)});
   }
   for(const q of d.interview){
     if(q.target)continue;
     const field=d.fields.find(f=>f.name===q.field);
     if(!q.topic&&field?.status!=='Missing')continue;
-    const ambiguous=['booking-kind','search-filters','dashboard','notices'].includes(q.id);
+    const ambiguous=['login-audience','booking-kind','search-filters','dashboard','notices'].includes(q.id);
     groups[ambiguous?1:2].push({title:q.topic??fieldLabel(q.field),hint:q.prompt,action:()=>ask(q.id)});
   }
   for(const issue of d.validation){
@@ -42,12 +46,18 @@ export function Requirements({draft:d,busy,edit,save,open,design}:Props){
     groups[issue.category==='Dependency'?2:1].push({title:issue.title,hint:issue.message,action:()=>open({step:'Approve',section:'finding-'+issue.id})});
   }
   for(const s of d.suggestions)groups[3].push({title:s.text,hint:s.question,action:()=>void save('accept',s.id),dismiss:()=>void save('dismiss',s.id)});
-  return <section className="requirements">
+  return <section className="requirements" data-category={categories[tab]}>
     <div className="row"><h2>What we understood</h2><button disabled={busy} onClick={()=>edit()}>Add decision</button></div>
     <div className="category-bar" role="group" aria-label="Requirement categories">
       {categories.map((label,i)=><button key={label} aria-pressed={i===tab} onClick={()=>setTab(i)}>{label} ({groups[i].length})</button>)}
     </div>
     <small role="status">{groups[tab].length} {categories[tab].toLowerCase()} · {['Approved or stated in your request','Help us understand what you meant','Decisions still needed','Optional ideas outside your scope'][tab]}</small>
+    {!groups[tab].length&&<p className="empty-category">{[
+      'No confirmed decisions yet. Review the open questions or add a decision.',
+      'No ambiguous wording detected. Check Missing for any details still needed.',
+      'No missing decisions right now.',
+      'No more suggestions for this request.'
+    ][tab]}</p>}
     <ol>{groups[tab].map(({title,row,hint,action,dismiss},i)=><li key={row?.id??title+i}>
       <div className="req-line"><div><strong>{title}</strong>{hint&&<small>{hint}</small>}
       {row&&d.evidence[row.id]&&<details><summary>Evidence · {d.evidence[row.id].source}</summary><EvidenceLink check={d.evidence[row.id]}/></details>}</div>

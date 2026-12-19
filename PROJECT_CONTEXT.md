@@ -463,3 +463,7 @@ Review groups evidence and decisions under Confirmed, Unclear, Missing and Sugge
 Business patterns and terminology live in backend/context.py. The follow-up engine combines these with active features and earlier answers. A business-only reply to an ambiguous booking request leaves the booking decision open. Changing the business retires incompatible booking details and scheduling answers but retains their history. Templates use English rules and can miss mixed businesses or unfamiliar wording. The visual editor shows four options per set and preserves old selections. No new service, database migration or deployment is required to run locally.
 
 Codex assisted with implementation, documentation and automated regression tests. Local checks used pytest, the frontend production build and Playwright with system Chromium.
+
+### Round 3 · Intake cleanup and workspace presentation
+
+Codex assisted with an English rule-based display copy for typed and reviewed voice input, food-style ambiguity, restaurant login and optional dining ideas. Original evidence and offsets stay intact. New drafts get the updated extraction rules. Existing decisions are not silently re-extracted. The four categories remain selectable tabs. Shared styling covers the landing page, intake and all workspace steps. The burger transcript is a regression fixture rather than a production shortcut. No new dependency or migration.

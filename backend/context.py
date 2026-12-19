@@ -57,6 +57,8 @@ def selling(original, rows):
 
 def contextual(key, domain, rows, prompt, options):
     people = PEOPLE.get(domain, 'customers')
+    if key=='login-method' and domain=='restaurant':
+        return 'Which sign-in methods should be available?', options
     if key=='booking-kind':
         if not domain:
             return 'What kind of business is this, and what should visitors book?', []

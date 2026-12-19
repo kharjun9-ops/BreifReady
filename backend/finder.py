@@ -137,6 +137,16 @@ def find_missing(project):
         profiles = [p for p in profiles if p != "store"]
         detected.pop("store",None)
     candidates = [(key, idea) for key in profiles for idea in TEMPLATES[key].ideas]
+    if domain == "restaurant" and selected == "auto":
+        dining = (
+            Idea("dining-menu", "Menu with photos and prices", "Let guests compare dishes and prices before they visit.", r"menu|price list"),
+            Idea("diet", "Dietary and allergen labels", "Help guests check ingredients before choosing a dish.", r"allergens?|dietary|ingredients?"),
+            Idea("location-hours", "Opening hours and directions", "Help visitors plan a trip and open directions on their phone.", r"directions|map|opening hours|location"),
+            Idea("specials", "Today's specials", "Give staff a place to highlight limited-time dishes.", r"specials?|limited.time dishes"),
+            Idea("guest-feedback", "Guest reviews", "Show first-time visitors what regulars recommend.", r"reviews?|testimonials?"),
+        )
+        candidates = [("restaurant", idea) for idea in dining] + [
+            pair for pair in candidates if pair[1].key not in ("testimonials","location","map")]
     if domain=="fashion" and selected=="auto":
         candidates = [("fashion",idea) for idea in (
             Idea("wishlist","Wishlist","Let shoppers save their favourite pieces.",r"wish ?lists?|save favou?rites"),
@@ -163,5 +173,5 @@ def find_missing(project):
         handled.add(idea.key)
         suggestions.append(dict(id=idea.key, text=idea.text, field=idea.field,
                                 question=idea.question, deferred=idea.key in deferred,
-                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Clothing" if profile=="fashion" else "Customer login"))
+                                topic=TEMPLATES[profile].label if profile in TEMPLATES else "Clothing" if profile=="fashion" else "Restaurant" if profile=="restaurant" else "Customer login"))
     return meta, suggestions

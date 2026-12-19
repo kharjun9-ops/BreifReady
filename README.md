@@ -86,3 +86,9 @@ English keyword matching runs locally. The library has 100 WebP images created w
 A confirmed numeric page count or English count from one through ten starts the corresponding number of slides, up to 30. Otherwise the editor starts with one. Rename, add or remove pages as needed. Changing a preset restyles the current page. Apply style to all pages copies the current settings while preserving page names and individual campaign images. The preview uses sample content and local fonts, which can vary by device. Check contrast when choosing colors.
 
 Use Save as inspiration before leaving to resume edits later. To resolve an unclear style request, select its original wording and confirm the design details. The brief and detailed PDF record the confirmed page settings as text. Sample content is illustrative and does not add features to the checklist.
+
+### Reviewing a repeated request
+
+Type or dictate a request, review any voice transcript, then choose **Analyse request**. Review displays a cleaned copy when wording changes. Expand **View original request** to compare it with the input. Evidence still refers to the original text. The local English rules handle adjacent repeated sentences and common repeated website requests. They do not rewrite every paraphrase or infer a final design from a style hint.
+
+For example, try “I need a website. I need a website for my burger restaurant with login and a foodie theme.” In **Unclear**, open the visual comparison and clarify who signs in. **Missing** covers details such as the sign-in method. Menu photos, allergen labels and opening hours are optional ideas under **Suggested**. Only add the ones the client wants.

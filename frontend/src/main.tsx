@@ -20,10 +20,11 @@ import {PendingDecisions} from './PendingDecisions';
 import type {Destination} from './PendingDecisions';
 import type {Step} from './Progress';
 import {PixelRift} from './LandingEffects';
+import './polish.css';
 
 export type Row = {priority?:string; visual?:boolean; id:string; field:string; quote:string; start:number; end:number; source:string; status:string};
 type Field = {name:string; status:string; weight:number; value:number};
-export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; original:string; revision:number; rows:Row[]; fields:Field[];
+export type Draft = {directions:{pages:string[];action:string;shelf:string;groups:string[][];collection:string;topic:string;style:string;names:string[]};interview:Question[]; finder:FinderState; suggestions:Suggestion[]; cleaned?:string; original:string; revision:number; rows:Row[]; fields:Field[];
   conversation:Turn[];
   blockers:string[]; score:number|null; brief:string; checklist:string; questions:string;
   evidence:Record<string,EvidenceCheck>; validation:Finding[]; criteria:Criterion[]; approval:Approval;
@@ -220,8 +221,9 @@ function App(){
       {estimating&&<button type="button" id="project-toggle" aria-controls="project-details" aria-expanded={showProject}
         onClick={()=>setShowProject(!showProject)}>Project details and notes</button>}
       <div id="project-details" hidden={estimating&&!showProject}>
-      <h2 id="source-title">{step==='Describe'?'Your draft':'Original request'}</h2>
-      {(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
+      <h2 id="source-title">{step==='Describe'?'Your draft':step==='Review'&&!editing&&draft.cleaned&&draft.cleaned!==draft.original?'Your request':'Original request'}</h2>
+      {step==='Review'&&!editing&&draft.cleaned!==draft.original&&draft.cleaned?<><blockquote>{draft.cleaned}</blockquote>
+      <details><summary>View original request</summary><p>{draft.original}</p></details></>:(step!=='Describe'||editing)&&<blockquote>{span?<>{chars.slice(0,span.start).join('')}<mark>{chars.slice(span.start,span.end).join('')}</mark>{chars.slice(span.end).join('')}</>:draft.original}</blockquote>}
       <small>Saved revision {draft.revision} · {draft.approval.current?'Approved':'Draft'}</small>
       {step!=='Review'&&<PendingDecisions draft={draft} busy={busy||editing} open={openDecision}/>}
       {provider&&<button disabled={busy} onClick={()=>{if(window.confirm("Send the original request to "+provider+" for suggested evidence? Review all returned items before confirming."))void save("POST",undefined,"/api/assist?revision="+draft.revision)}}>Request AI review</button>}

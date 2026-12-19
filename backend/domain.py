@@ -1,4 +1,5 @@
 """Local English extraction. Persist literal evidence, leave interpretations to review."""
+from .cleanup import clean_request, REQUEST
 from .directions import directions
 import re
 from .finder import find_missing
@@ -14,14 +15,14 @@ FIELDS = [
     ("Audience", 10, "Who will use the finished project?", r"\b(?:target audience|intended for|users are|audience is)\b"),
     ("Features", 20, "What should people be able to do when they visit?", r"\b(?:login|log in|sign in|payments?|pay online|(?:tailoring |doctor |measurement )?appointments?|notifications?|product management|manage products|filters?|delivery|wishlists?|(?:room |class )?bookings?|book (?:an? )?(?:appointments?|tables?|rooms?|classes|class|slots?)|(?:table |suite )?reservations?|contact form|shopping cart|newsletter|menu|gallery|search|registration|register|export|dashboard|upload|guest checkout|checkout|accounts?)\b"),
     ("Deliverables", 15, "Which pages or deliverables should be handed over?", r"\b(?:website|site|web app|pages?|application|report|mobile app)\b"),
-    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
+    ("Design", 5, "Which visual choices would make the design meet your expectations?", r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|minimalist|palette|navy|attractive|layout)\b"),
     ("Budget", 10, "What budget range should the team work within?", r"₹|\$|€|£|\b(?:budget|INR|USD|EUR|GBP|rupees|dollars)\b"),
     ("Deadline", 10, "What date must the first release be ready by?", r"\b(?:deadline|due|by(?! (?:size|price|colou?r|brand|fabric|category)\b)|ASAP|quickly|soon|weeks?|months?)\b"),
     ("Content ownership", 5, "Who supplies the content and approves it?", r"\b(?:supply|supplies|provide|provides|responsible|responsibility)\b"),
     ("Technical constraints", 5, "Which technical constraints should the team follow?", r"\b(?:must use|compatible|requires|must support|hosted|hosting|platform)\b"),
     ("Acceptance criteria", 10, "How will you decide that the work is complete?", r"\b(?:accepted when|complete when|done when|acceptance)\b"),
 ]
-VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|professional|stylish|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
+VAGUE = re.compile(r"\b(?:modern(?:i[sz](?:e[d]?|ation))?|foodie(?:[ -]related)?|food[ -](?:inspired|themed|related)|professional|stylish|simple|attractive|secure|fast|ASAP|quickly|soon|maybe|probably|might|if|unless|unsure|possibly)\b", re.I)
 REVIEW = re.compile(r"\b(?:no|not|never|without|exclude|instead|avoid|maybe|might|if|unless|could|or|whether|ignore|instructions?)\b|n't|n’t|\?", re.I)
 ABSENT = "To be confirmed"
 
@@ -38,10 +39,16 @@ DETAILS = {
 
 def extract(original):
     rows = []
+    seen = set()
+    detailed = re.search(r"\b" + REQUEST + r"\s+(?:for|from|with|that|to)\b", original, re.I)
     for sentence in clauses(original):
         quote = sentence.group().strip()
         if not quote:
             continue
+        key = quote.rstrip(".").casefold()
+        if key in seen or (detailed and re.fullmatch(REQUEST, key, re.I)):
+            continue
+        seen.add(key)
         start = original.index(quote, sentence.start())
         hits = {field: pattern for field, _, _, pattern in FIELDS if re.search(pattern, quote, re.I)}
         if not hits:
@@ -54,6 +61,11 @@ def extract(original):
                 if field == "Objective":
                     goal = re.search(r"\b(?:to |goal is to )((?:increase|improve|boost|get|attract|sell|generate|reduce|showcase|drive|grow|promote)\b.+?)(?= with | for [₹$£€]|,|\.|$)", quote, re.I)
                     head = re.split(r",| (?:with|by|budget|including|and include|for [₹$£€])\b| for (?=[₹$£€])", quote, maxsplit=1, flags=re.I)[0]
+                    if re.match(REQUEST, quote, re.I) and len(re.findall(REQUEST, quote, re.I)) > 1:
+                        head = re.split(r" " + REQUEST + r"(?= with | and add |[.!]|$)", head, maxsplit=1, flags=re.I)[0]
+                        specific = re.search(r"it should be (?:a|an) ([\w -]+?)(?: that i am making)?$", head, re.I)
+                        if specific:
+                            head = specific[1]
                     parts = [goal[1] if goal else head.rstrip(".") or quote]
                 elif field in DETAILS or field in ("Features", "Design"):
                     parts = [m.group() for m in re.finditer(DETAILS.get(field, pattern), quote, re.I)] or parts
@@ -157,7 +169,7 @@ def report(project):
     missing = [q["prompt"] for q in interview if q.get("parent")]
     if missing:
         brief.append("Decisions still needed\n" + "\n".join("• " + line for line in missing))
-    return dict(project, fields=fields, score=score, evidence=evidence, validation=review,
+    return dict(project, cleaned=clean_request(project.get("original","")), fields=fields, score=score, evidence=evidence, validation=review,
                 directions=directions(project.get("original","")), visuals=visual_view(project), estimate=estimate,
                 conflict_resolutions=project.get("conflict_resolutions", []),
                 criteria=checks, approval=dict(current=current, latest=last, eligible=not blockers),
